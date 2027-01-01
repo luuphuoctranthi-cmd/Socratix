@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { LogOut, LogIn, GraduationCap, User as UserIcon, School, Phone, Mail } from 'lucide-react';
+import { LogOut, LogIn, GraduationCap, User as UserIcon, School, Phone, Mail, AlertCircle, ExternalLink, Loader2, X } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType, signInWithGoogle, signOutUser } from './firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HeroOverview, AppSection } from './components/HeroOverview';
@@ -36,7 +36,9 @@ function SocratixAppInner() {
 
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [authErrorShowNewTab, setAuthErrorShowNewTab] = useState(false);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
@@ -68,12 +70,49 @@ function SocratixAppInner() {
   }, []);
 
   const handleSignIn = async () => {
+    if (signingIn) return;
+    setSigningIn(true);
     setAuthError('');
+    setAuthErrorShowNewTab(false);
     try {
       await signInWithGoogle();
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Google Sign-In failed:', err);
-      setAuthError('Không thể mở cửa sổ đăng nhập Google. Vui lòng thử lại.');
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+
+      if (code === 'auth/popup-blocked') {
+        setAuthError(
+          'Trình duyệt đang chặn cửa sổ bật lên (pop-up) đăng nhập Google. Hãy bấm "Mở ở tab mới" bên cạnh hoặc cho phép pop-up cho trang này rồi thử lại.'
+        );
+        setAuthErrorShowNewTab(true);
+      } else if (code === 'auth/popup-closed-by-user') {
+        setAuthError(
+          'Cửa sổ đăng nhập Google đã đóng trước khi hoàn tất. Nếu cửa sổ tự tắt trong khung xem trước, hãy bấm "Mở ở tab mới" để đăng nhập ổn định.'
+        );
+        setAuthErrorShowNewTab(true);
+      } else if (code === 'auth/cancelled-popup-request') {
+        setAuthError('Đang có một cửa sổ đăng nhập Google khác đang mở. Vui lòng hoàn tất hoặc bấm Đăng nhập lại.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          `Tên miền hiện tại (${window.location.hostname}) chưa nằm trong danh sách tên miền được cấp phép của Firebase Authentication (Authorized domains).`
+        );
+        setAuthErrorShowNewTab(true);
+      } else if (code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/web-storage-unsupported') {
+        setAuthError(
+          'Khung xem trước hiện tại đang hạn chế cookie bên thứ ba khi đăng nhập Google. Hãy bấm "Mở ở tab mới" để đăng nhập.'
+        );
+        setAuthErrorShowNewTab(true);
+      } else {
+        setAuthError(
+          `Không thể đăng nhập Google${code ? ` (${code})` : ''}. Hãy thử mở ứng dụng ở tab trình duyệt mới rồi đăng nhập lại.`
+        );
+        setAuthErrorShowNewTab(true);
+      }
+    } finally {
+      setSigningIn(false);
     }
   };
 
@@ -151,11 +190,12 @@ function SocratixAppInner() {
             ) : (
               <button
                 type="button"
+                disabled={signingIn}
                 onClick={handleSignIn}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-sky-700 hover:bg-sky-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-sky-700 hover:bg-sky-800 disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
-                <LogIn className="w-4 h-4" />
-                Đăng nhập
+                {signingIn ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
+                {signingIn ? 'Đang mở...' : 'Đăng nhập'}
               </button>
             )}
           </div>
@@ -181,9 +221,33 @@ function SocratixAppInner() {
       </header>
 
       {authError && (
-        <div className="max-w-7xl mx-auto px-6 pt-4 w-full">
-          <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5">
-            {authError}
+        <div className="sticky top-[68px] z-20 bg-amber-50 border-b border-amber-200">
+          <div className="max-w-7xl mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-amber-950">
+            <div className="flex items-start gap-2.5 flex-1 min-w-[240px]">
+              <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <span>{authError}</span>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              {authErrorShowNewTab && (
+                <a
+                  href={typeof window !== 'undefined' ? window.location.href : '#'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-semibold text-white bg-sky-700 hover:bg-sky-800 rounded-lg transition-colors whitespace-nowrap"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Mở ở tab mới
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setAuthError('')}
+                className="p-1.5 text-amber-800 hover:text-amber-950"
+                aria-label="Đóng thông báo đăng nhập"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
       )}
