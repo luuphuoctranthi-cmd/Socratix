@@ -454,6 +454,20 @@ app.post('/api/geometry/parse', async (req, res) => {
   }
 });
 
+// 4. Direct Word (.docx) download for the competition report
+app.get('/Bai_Du_Thi_SOCRATIX_TranThiLuuPhuoc.docx', (_req, res) => {
+  const filePath = path.join(__dirname, 'public', 'Bai_Du_Thi_SOCRATIX_TranThiLuuPhuoc.docx');
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  );
+  res.setHeader(
+    'Content-Disposition',
+    'attachment; filename="Bai_Du_Thi_SOCRATIX_TranThiLuuPhuoc.docx"'
+  );
+  return res.sendFile(filePath);
+});
+
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');

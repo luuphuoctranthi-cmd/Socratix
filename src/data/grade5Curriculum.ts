@@ -321,6 +321,8 @@ export interface DemoStudentGap {
   id: string;
   studentName: string;
   avatarInitials: string;
+  parentCode: string;
+  classroomId?: string;
   masteryByTopic: Record<string, number>; // 0 - 100
   recentMistake: string;
   weakTopicId: string;
@@ -334,6 +336,8 @@ export const INITIAL_DEMO_STUDENTS: DemoStudentGap[] = [
     id: 'hs-minh-anh',
     studentName: 'Nguyễn Minh Anh',
     avatarInitials: 'MA',
+    parentCode: 'PH-MA01',
+    classroomId: 'demo-5a1',
     masteryByTopic: {
       'g5-sp-03': 92,
       'g5-sp-04': 85,
@@ -352,6 +356,8 @@ export const INITIAL_DEMO_STUDENTS: DemoStudentGap[] = [
     id: 'hs-gia-bao',
     studentName: 'Trần Gia Bảo',
     avatarInitials: 'GB',
+    parentCode: 'PH-GB02',
+    classroomId: 'demo-5a1',
     masteryByTopic: {
       'g5-sp-03': 84,
       'g5-sp-04': 71,
@@ -370,6 +376,8 @@ export const INITIAL_DEMO_STUDENTS: DemoStudentGap[] = [
     id: 'hs-khanh-linh',
     studentName: 'Lê Khánh Linh',
     avatarInitials: 'KL',
+    parentCode: 'PH-KL03',
+    classroomId: 'demo-5a1',
     masteryByTopic: {
       'g5-sp-03': 96,
       'g5-sp-04': 91,
@@ -388,6 +396,8 @@ export const INITIAL_DEMO_STUDENTS: DemoStudentGap[] = [
     id: 'hs-duc-phuc',
     studentName: 'Phạm Đức Phúc',
     avatarInitials: 'ĐP',
+    parentCode: 'PH-DP04',
+    classroomId: 'demo-5a1',
     masteryByTopic: {
       'g5-sp-03': 64,
       'g5-sp-04': 49,

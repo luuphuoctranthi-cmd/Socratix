@@ -34,6 +34,10 @@ service cloud.firestore {
         && (list.size() == 0 || (list[0] is string && list[0].size() <= 350));
     }
 
+    function isValidScore(val) {
+      return val is int && val >= 0 && val <= 100;
+    }
+
     // Validation Blueprints (called on BOTH create and update; no resource/diff access inside)
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'rolePreference', 'textbook', 'grade', 'createdAt', 'updatedAt'])
@@ -93,6 +97,164 @@ service cloud.firestore {
         && data.teacherId == request.auth.uid
         && data.textbook in ['ket_noi', 'chan_troi', 'canh_dieu']
         && data.createdAt is timestamp;
+    }
+
+    function isValidRosterStudent(data, classroomId) {
+      return data.keys().hasAll([
+          'classroomId', 'teacherId', 'joinCode', 'studentName', 'studentCode', 'parentCode', 'boardKey',
+          'scoreDecimal', 'scorePercent', 'scoreTriangle', 'scoreTrapezoid', 'scoreCircle', 'scoreChart',
+          'sessionsThisWeek', 'weakTopicId', 'recentMistake', 'parentTip', 'badges', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'classroomId', 'teacherId', 'joinCode', 'studentName', 'studentCode', 'parentCode', 'boardKey',
+          'scoreDecimal', 'scorePercent', 'scoreTriangle', 'scoreTrapezoid', 'scoreCircle', 'scoreChart',
+          'sessionsThisWeek', 'weakTopicId', 'recentMistake', 'parentTip', 'badges', 'createdAt', 'updatedAt'
+        ])
+        && data.classroomId is string
+        && isValidId(data.classroomId)
+        && data.classroomId == classroomId
+        && data.teacherId is string
+        && isValidId(data.teacherId)
+        && data.teacherId == request.auth.uid
+        && data.joinCode is string
+        && data.joinCode.size() >= 4
+        && data.joinCode.size() <= 12
+        && data.joinCode.matches('^[A-Z0-9]+$')
+        && data.studentName is string
+        && data.studentName.size() >= 2
+        && data.studentName.size() <= 80
+        && data.studentCode is string
+        && data.studentCode.size() >= 6
+        && data.studentCode.size() <= 14
+        && data.studentCode.matches('^HS-[A-Z0-9]+$')
+        && data.parentCode is string
+        && data.parentCode.size() >= 6
+        && data.parentCode.size() <= 14
+        && data.parentCode.matches('^PH-[A-Z0-9]+$')
+        && data.boardKey is string
+        && data.boardKey.size() >= 8
+        && data.boardKey.size() <= 36
+        && data.boardKey.matches('^[A-Z0-9\\-]+$')
+        && isValidScore(data.scoreDecimal)
+        && isValidScore(data.scorePercent)
+        && isValidScore(data.scoreTriangle)
+        && isValidScore(data.scoreTrapezoid)
+        && isValidScore(data.scoreCircle)
+        && isValidScore(data.scoreChart)
+        && data.sessionsThisWeek is int
+        && data.sessionsThisWeek >= 0
+        && data.sessionsThisWeek <= 500
+        && data.weakTopicId is string
+        && data.weakTopicId.size() >= 3
+        && data.weakTopicId.size() <= 40
+        && data.weakTopicId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.recentMistake is string
+        && data.recentMistake.size() <= 240
+        && data.parentTip is string
+        && data.parentTip.size() <= 320
+        && isValidStringArray(data.badges, 10)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAccessPass(data, passKey) {
+      return data.keys().hasAll([
+          'passKey', 'role', 'joinCode', 'accessCode', 'classroomId', 'classroomName', 'teacherId',
+          'boardKey', 'studentId', 'studentName',
+          'scoreDecimal', 'scorePercent', 'scoreTriangle', 'scoreTrapezoid', 'scoreCircle', 'scoreChart',
+          'sessionsThisWeek', 'weakTopicId', 'recentMistake', 'parentTip', 'badges', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'passKey', 'role', 'joinCode', 'accessCode', 'classroomId', 'classroomName', 'teacherId',
+          'boardKey', 'studentId', 'studentName',
+          'scoreDecimal', 'scorePercent', 'scoreTriangle', 'scoreTrapezoid', 'scoreCircle', 'scoreChart',
+          'sessionsThisWeek', 'weakTopicId', 'recentMistake', 'parentTip', 'badges', 'createdAt', 'updatedAt'
+        ])
+        && data.passKey is string
+        && data.passKey == passKey
+        && data.passKey.size() >= 11
+        && data.passKey.size() <= 30
+        && data.passKey.matches('^[A-Z0-9_\\-]+$')
+        && data.role in ['student', 'parent']
+        && data.joinCode is string
+        && data.joinCode.size() >= 4
+        && data.joinCode.size() <= 12
+        && data.joinCode.matches('^[A-Z0-9]+$')
+        && data.accessCode is string
+        && data.accessCode.size() >= 6
+        && data.accessCode.size() <= 14
+        && data.accessCode.matches('^(HS|PH)-[A-Z0-9]+$')
+        && data.classroomId is string
+        && isValidId(data.classroomId)
+        && data.classroomName is string
+        && data.classroomName.size() >= 2
+        && data.classroomName.size() <= 80
+        && data.teacherId is string
+        && isValidId(data.teacherId)
+        && data.teacherId == request.auth.uid
+        && data.boardKey is string
+        && data.boardKey.size() >= 8
+        && data.boardKey.size() <= 36
+        && data.boardKey.matches('^[A-Z0-9\\-]+$')
+        && data.studentId is string
+        && isValidId(data.studentId)
+        && data.studentName is string
+        && data.studentName.size() >= 2
+        && data.studentName.size() <= 80
+        && isValidScore(data.scoreDecimal)
+        && isValidScore(data.scorePercent)
+        && isValidScore(data.scoreTriangle)
+        && isValidScore(data.scoreTrapezoid)
+        && isValidScore(data.scoreCircle)
+        && isValidScore(data.scoreChart)
+        && data.sessionsThisWeek is int
+        && data.sessionsThisWeek >= 0
+        && data.sessionsThisWeek <= 500
+        && data.weakTopicId is string
+        && data.weakTopicId.size() >= 3
+        && data.weakTopicId.size() <= 40
+        && data.weakTopicId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.recentMistake is string
+        && data.recentMistake.size() <= 240
+        && data.parentTip is string
+        && data.parentTip.size() <= 320
+        && isValidStringArray(data.badges, 10)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClassBoard(data, boardKey) {
+      return data.keys().hasAll([
+          'boardKey', 'classroomId', 'classroomName', 'teacherId',
+          'assignmentIds', 'assignmentTopics', 'assignmentTitles', 'assignmentStrands',
+          'assignmentDifficulties', 'assignmentPrompts', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'boardKey', 'classroomId', 'classroomName', 'teacherId',
+          'assignmentIds', 'assignmentTopics', 'assignmentTitles', 'assignmentStrands',
+          'assignmentDifficulties', 'assignmentPrompts', 'createdAt', 'updatedAt'
+        ])
+        && data.boardKey is string
+        && data.boardKey == boardKey
+        && data.boardKey.size() >= 8
+        && data.boardKey.size() <= 36
+        && data.boardKey.matches('^[A-Z0-9\\-]+$')
+        && data.classroomId is string
+        && isValidId(data.classroomId)
+        && data.classroomName is string
+        && data.classroomName.size() >= 2
+        && data.classroomName.size() <= 80
+        && data.teacherId is string
+        && isValidId(data.teacherId)
+        && data.teacherId == request.auth.uid
+        && isValidStringArray(data.assignmentIds, 10)
+        && isValidStringArray(data.assignmentTopics, 10)
+        && isValidStringArray(data.assignmentTitles, 10)
+        && isValidStringArray(data.assignmentStrands, 10)
+        && isValidStringArray(data.assignmentDifficulties, 10)
+        && isValidStringArray(data.assignmentPrompts, 10)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     function isValidAssignment(data, classroomId) {
@@ -230,7 +392,76 @@ service cloud.firestore {
         && existing().teacherId == request.auth.uid;
     }
 
-    // 3. Grade 5 Classrooms
+    // 3. Exact Teacher-Issued Student & Parent Access Passes (get-only, zero list scraping, zero PII)
+    match /accessPasses/{passKey} {
+      allow get: if isSignedIn() && isValidId(passKey);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(passKey)
+        && isValidAccessPass(incoming(), passKey)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsClassroom(incoming().classroomId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(passKey)
+        && isValidAccessPass(incoming(), passKey)
+        && existing().teacherId == request.auth.uid
+        && incoming().passKey == existing().passKey
+        && incoming().role == existing().role
+        && incoming().joinCode == existing().joinCode
+        && incoming().accessCode == existing().accessCode
+        && incoming().classroomId == existing().classroomId
+        && incoming().teacherId == existing().teacherId
+        && incoming().studentId == existing().studentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'classroomName', 'boardKey', 'studentName',
+          'scoreDecimal', 'scorePercent', 'scoreTriangle', 'scoreTrapezoid', 'scoreCircle', 'scoreChart',
+          'sessionsThisWeek', 'weakTopicId', 'recentMistake', 'parentTip', 'badges', 'updatedAt'
+        ])
+        && ownsClassroom(existing().classroomId);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(passKey)
+        && existing().teacherId == request.auth.uid;
+    }
+
+    // 4. Exact Class Assignment Board for Verified Students (get-only, zero list scraping)
+    match /classBoards/{boardKey} {
+      allow get: if isSignedIn() && isValidId(boardKey);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(boardKey)
+        && isValidClassBoard(incoming(), boardKey)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsClassroom(incoming().classroomId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(boardKey)
+        && isValidClassBoard(incoming(), boardKey)
+        && existing().teacherId == request.auth.uid
+        && incoming().boardKey == existing().boardKey
+        && incoming().classroomId == existing().classroomId
+        && incoming().teacherId == existing().teacherId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'classroomName', 'assignmentIds', 'assignmentTopics', 'assignmentTitles',
+          'assignmentStrands', 'assignmentDifficulties', 'assignmentPrompts', 'updatedAt'
+        ])
+        && ownsClassroom(existing().classroomId);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(boardKey)
+        && existing().teacherId == request.auth.uid;
+    }
+
+    // 5. Grade 5 Classrooms
     match /classrooms/{classroomId} {
       allow get: if isSignedIn()
         && isValidId(classroomId)
@@ -258,7 +489,51 @@ service cloud.firestore {
         && isValidId(classroomId)
         && existing().teacherId == request.auth.uid;
 
-      // 4. Teacher-Approved Assignments (Master Gate)
+      // 5a. Teacher-Managed Classroom Roster & Issued Student/Parent Codes (Master Gate)
+      match /roster/{studentId} {
+        allow get: if isSignedIn()
+          && isValidId(classroomId)
+          && isValidId(studentId)
+          && existing().teacherId == request.auth.uid
+          && ownsClassroom(classroomId);
+
+        allow list: if isSignedIn()
+          && existing().teacherId == request.auth.uid
+          && ownsClassroom(classroomId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(classroomId)
+          && isValidId(studentId)
+          && isValidRosterStudent(incoming(), classroomId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && ownsClassroom(classroomId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(classroomId)
+          && isValidId(studentId)
+          && isValidRosterStudent(incoming(), classroomId)
+          && existing().teacherId == request.auth.uid
+          && incoming().classroomId == existing().classroomId
+          && incoming().teacherId == existing().teacherId
+          && incoming().joinCode == existing().joinCode
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'studentName', 'studentCode', 'parentCode', 'boardKey',
+            'scoreDecimal', 'scorePercent', 'scoreTriangle', 'scoreTrapezoid', 'scoreCircle', 'scoreChart',
+            'sessionsThisWeek', 'weakTopicId', 'recentMistake', 'parentTip', 'badges', 'updatedAt'
+          ])
+          && ownsClassroom(classroomId);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(classroomId)
+          && isValidId(studentId)
+          && existing().teacherId == request.auth.uid
+          && ownsClassroom(classroomId);
+      }
+
+      // 5b. Teacher-Approved Assignments (Master Gate)
       match /assignments/{assignmentId} {
         allow get: if isSignedIn()
           && isValidId(classroomId)
@@ -301,7 +576,7 @@ service cloud.firestore {
           && ownsClassroom(classroomId);
       }
 
-      // 5. Student Progress & Knowledge Gaps (Master Gate: Teacher or Submitting Student)
+      // 5c. Student Progress & Knowledge Gaps (Master Gate: Teacher or Submitting Student)
       match /progress/{progressId} {
         allow get: if isSignedIn()
           && isValidId(classroomId)

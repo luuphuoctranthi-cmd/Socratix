@@ -81,7 +81,7 @@
     },
     "ClassCodeLookup": {
       "title": "ClassCodeLookup",
-      "description": "Non-PII exact join-code lookup document so students can join a classroom by code without listing classrooms.",
+      "description": "Non-PII exact join-code lookup document so authenticated users can verify a classroom code without listing classrooms.",
       "type": "object",
       "properties": {
         "joinCode": {
@@ -115,6 +115,327 @@
         }
       },
       "required": ["joinCode", "classroomId", "classroomName", "teacherId", "textbook", "createdAt"]
+    },
+    "RosterStudent": {
+      "title": "RosterStudent",
+      "description": "Teacher-managed student roster record with issued private Student and Parent access codes.",
+      "type": "object",
+      "properties": {
+        "classroomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "joinCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "studentCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 14,
+          "pattern": "^HS-[A-Z0-9]+$"
+        },
+        "parentCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 14,
+          "pattern": "^PH-[A-Z0-9]+$"
+        },
+        "boardKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 36,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "scoreDecimal": {
+          "type": "integer"
+        },
+        "scorePercent": {
+          "type": "integer"
+        },
+        "scoreTriangle": {
+          "type": "integer"
+        },
+        "scoreTrapezoid": {
+          "type": "integer"
+        },
+        "scoreCircle": {
+          "type": "integer"
+        },
+        "scoreChart": {
+          "type": "integer"
+        },
+        "sessionsThisWeek": {
+          "type": "integer"
+        },
+        "weakTopicId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recentMistake": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "parentTip": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "badges": {
+          "type": "array",
+          "description": "Bounded list of up to 10 earned Socratic thinking badges."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "classroomId",
+        "teacherId",
+        "joinCode",
+        "studentName",
+        "studentCode",
+        "parentCode",
+        "boardKey",
+        "scoreDecimal",
+        "scorePercent",
+        "scoreTriangle",
+        "scoreTrapezoid",
+        "scoreCircle",
+        "scoreChart",
+        "sessionsThisWeek",
+        "weakTopicId",
+        "recentMistake",
+        "parentTip",
+        "badges",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccessPass": {
+      "title": "AccessPass",
+      "description": "Exact-key (get-only, zero list) Student or Parent access pass issued by the classroom teacher.",
+      "type": "object",
+      "properties": {
+        "passKey": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 30,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "parent"]
+        },
+        "joinCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "accessCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 14,
+          "pattern": "^(HS|PH)-[A-Z0-9]+$"
+        },
+        "classroomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classroomName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "teacherId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "boardKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 36,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "scoreDecimal": {
+          "type": "integer"
+        },
+        "scorePercent": {
+          "type": "integer"
+        },
+        "scoreTriangle": {
+          "type": "integer"
+        },
+        "scoreTrapezoid": {
+          "type": "integer"
+        },
+        "scoreCircle": {
+          "type": "integer"
+        },
+        "scoreChart": {
+          "type": "integer"
+        },
+        "sessionsThisWeek": {
+          "type": "integer"
+        },
+        "weakTopicId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recentMistake": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "parentTip": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "badges": {
+          "type": "array",
+          "description": "Bounded list of up to 10 earned Socratic thinking badges."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "passKey",
+        "role",
+        "joinCode",
+        "accessCode",
+        "classroomId",
+        "classroomName",
+        "teacherId",
+        "boardKey",
+        "studentId",
+        "studentName",
+        "scoreDecimal",
+        "scorePercent",
+        "scoreTriangle",
+        "scoreTrapezoid",
+        "scoreCircle",
+        "scoreChart",
+        "sessionsThisWeek",
+        "weakTopicId",
+        "recentMistake",
+        "parentTip",
+        "badges",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClassBoard": {
+      "title": "ClassBoard",
+      "description": "Exact-key (get-only, zero list) snapshot of up to 10 teacher-approved assignments for verified students holding a classroom pass.",
+      "type": "object",
+      "properties": {
+        "boardKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 36,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "classroomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classroomName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "teacherId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assignmentIds": {
+          "type": "array",
+          "description": "Bounded list of up to 10 assignment IDs."
+        },
+        "assignmentTopics": {
+          "type": "array",
+          "description": "Bounded list of up to 10 assignment topic IDs."
+        },
+        "assignmentTitles": {
+          "type": "array",
+          "description": "Bounded list of up to 10 assignment titles."
+        },
+        "assignmentStrands": {
+          "type": "array",
+          "description": "Bounded list of up to 10 assignment strands."
+        },
+        "assignmentDifficulties": {
+          "type": "array",
+          "description": "Bounded list of up to 10 assignment difficulty keys."
+        },
+        "assignmentPrompts": {
+          "type": "array",
+          "description": "Bounded list of up to 10 assignment prompt strings."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "boardKey",
+        "classroomId",
+        "classroomName",
+        "teacherId",
+        "assignmentIds",
+        "assignmentTopics",
+        "assignmentTitles",
+        "assignmentStrands",
+        "assignmentDifficulties",
+        "assignmentPrompts",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Assignment": {
       "title": "Assignment",
@@ -317,7 +638,19 @@
     },
     "/classCodes/{joinCode}": {
       "schema": { "$ref": "#/entities/ClassCodeLookup" },
-      "description": "Exact join-code lookup document (get-only, no list) for students joining a classroom."
+      "description": "Exact join-code lookup document (get-only, no list) for verifying classroom codes."
+    },
+    "/accessPasses/{passKey}": {
+      "schema": { "$ref": "#/entities/AccessPass" },
+      "description": "Exact-key (get-only, no list) teacher-issued Student (HS-*) and Parent (PH-*) access pass."
+    },
+    "/classBoards/{boardKey}": {
+      "schema": { "$ref": "#/entities/ClassBoard" },
+      "description": "Exact-key (get-only, no list) teacher-published approved assignments board for verified students."
+    },
+    "/classrooms/{classroomId}/roster/{studentId}": {
+      "schema": { "$ref": "#/entities/RosterStudent" },
+      "description": "Teacher-owned classroom roster storing each student's issued Student & Parent codes and mastery summary."
     },
     "/classrooms/{classroomId}/assignments/{assignmentId}": {
       "schema": { "$ref": "#/entities/Assignment" },
