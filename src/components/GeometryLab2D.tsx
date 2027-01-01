@@ -21,6 +21,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useVietnameseVoice } from '../hooks/useVietnameseVoice';
+import { AdvancedDiagramVisualizer } from './AdvancedDiagramVisualizer';
 import {
   MotionSimulationLab,
   SolidBoxNetLab,
@@ -60,7 +61,7 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
   initialPresetId = 'triangle_acute',
   onAskFullTutor,
 }) => {
-  const [labTab, setLabTab] = useState<'plane2d' | 'motion' | 'solid3d' | 'stats'>('plane2d');
+  const [labTab, setLabTab] = useState<'plane2d' | 'diagram' | 'motion' | 'solid3d' | 'stats'>('plane2d');
   const [projectionMode, setProjectionMode] = useState(false);
   const [shape, setShape] = useState<GeometryObject>(
     () => GEOMETRY_PRESETS[initialPresetId] || GEOMETRY_PRESETS.triangle_acute
@@ -565,6 +566,7 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
           </p>
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             {labTab === 'plane2d' && 'Hình học 2D tương tác trên vở ô ly'}
+            {labTab === 'diagram' && 'Vẽ sơ đồ AI cho bài toán nâng cao & đại lượng'}
             {labTab === 'motion' && 'Mô phỏng Toán Chuyển động đều'}
             {labTab === 'solid3d' && 'Hình hộp & Khai triển phẳng 3D'}
             {labTab === 'stats' && 'Biểu đồ quạt tròn & Vòng quay xác suất'}
@@ -607,11 +609,12 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
         </div>
       </div>
 
-      {/* 4-Lab Interactive Switcher */}
+      {/* 5-Lab Interactive Switcher */}
       <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100 rounded-xl border border-slate-200/80 mb-6 w-fit">
         {(
           [
             { id: 'plane2d', label: 'Hình phẳng 2D' },
+            { id: 'diagram', label: 'Vẽ sơ đồ đề nâng cao' },
             { id: 'motion', label: 'Chuyển động đều' },
             { id: 'solid3d', label: 'Hình hộp & Thể tích' },
             { id: 'stats', label: 'Quạt tròn & Xác suất' },
@@ -621,7 +624,7 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
             key={tab.id}
             type="button"
             onClick={() => setLabTab(tab.id)}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap ${
+            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
               labTab === tab.id
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -631,6 +634,12 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
           </button>
         ))}
       </div>
+
+      {labTab === 'diagram' && (
+        <AdvancedDiagramVisualizer
+          onAskTutor={(prob, tId) => onAskFullTutor?.(prob, tId)}
+        />
+      )}
 
       {labTab === 'motion' && (
         <MotionSimulationLab onAskTutor={(prob, tId) => onAskFullTutor?.(prob, tId)} />

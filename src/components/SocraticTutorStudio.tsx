@@ -23,8 +23,11 @@ import {
   Square,
   Volume2,
   VolumeX,
+  Wand2,
 } from 'lucide-react';
 import { PrintableWorksheetModal } from './PrintableWorksheetModal';
+import { MathDiagramCanvas } from './AdvancedDiagramVisualizer';
+import { ADVANCED_DIAGRAM_PRESETS, MathDiagramSpec } from '../types/mathDiagram';
 import { useVietnameseVoice } from '../hooks/useVietnameseVoice';
 import { User } from 'firebase/auth';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
@@ -151,6 +154,10 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
   const [sending, setSending] = useState(false);
   const [tutorError, setTutorError] = useState('');
   const [sessionSaved, setSessionSaved] = useState(false);
+  const [inlineDiagram, setInlineDiagram] = useState<MathDiagramSpec | null>(null);
+  const [inlineStepIdx, setInlineStepIdx] = useState<number | null>(null);
+  const [drawingDiagram, setDrawingDiagram] = useState(false);
+  const [diagramError, setDiagramError] = useState('');
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
   const userInputRef = useRef(userInput);
 
@@ -210,6 +217,9 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
     setHintLevel(1);
     setSessionSaved(false);
     setTutorError('');
+    setInlineDiagram(null);
+    setInlineStepIdx(null);
+    setDiagramError('');
     setMessages([
       {
         role: 'assistant',
@@ -253,6 +263,45 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
       setTutorError(err instanceof Error ? err.message : 'Không thể đọc ảnh bài làm.');
     } finally {
       e.target.value = '';
+    }
+  };
+
+  const handleDrawInlineDiagram = async () => {
+    const text = problemText.trim();
+    if (text.length < 8 || drawingDiagram) return;
+    setDiagramError('');
+
+    const matchedPreset = ADVANCED_DIAGRAM_PRESETS.find((p) => p.problemText.trim() === text);
+    if (matchedPreset) {
+      setInlineDiagram(matchedPreset.diagram);
+      setInlineStepIdx(null);
+      return;
+    }
+
+    setDrawingDiagram(true);
+    try {
+      const res = await fetch('/api/diagram/visualize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemText: text }),
+      });
+      const raw = await res.text();
+      let data: Partial<MathDiagramSpec> & { error?: string } = {};
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        throw new Error('Máy chủ vẽ sơ đồ AI chưa sẵn sàng. Hãy đồng bộ bản mới nhất lên GitHub/Vercel.');
+      }
+      if (!res.ok) throw new Error(data.error || 'Không thể vẽ sơ đồ minh họa.');
+      if (!Array.isArray(data.shapes) || data.shapes.length === 0) {
+        throw new Error('Chưa trích xuất được sơ đồ rõ ràng cho đề bài này.');
+      }
+      setInlineDiagram(data as MathDiagramSpec);
+      setInlineStepIdx(null);
+    } catch (err) {
+      setDiagramError(err instanceof Error ? err.message : 'Lỗi vẽ sơ đồ minh họa.');
+    } finally {
+      setDrawingDiagram(false);
     }
   };
 
@@ -458,22 +507,43 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => resetConversation(activeTopic, problemText)}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700 hover:text-sky-900"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700 hover:text-sky-900 cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" />
                     Giải lại đề này
                   </button>
-                  {activeTopic.strand === 'hinh_hoc_do_luong' && (
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={() => onOpenGeometryFromText(problemText)}
-                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 hover:text-emerald-900"
+                      disabled={drawingDiagram || !problemText.trim()}
+                      onClick={handleDrawInlineDiagram}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-sm font-bold text-[#1E6FD9] bg-[#EBF4FF] hover:bg-sky-100 disabled:opacity-50 cursor-pointer"
                     >
-                      <Compass className="w-4 h-4" />
-                      Vẽ Lab 2D
+                      {drawingDiagram ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Wand2 className="w-3.5 h-3.5" />
+                      )}
+                      Vẽ sơ đồ AI
                     </button>
-                  )}
+                    {activeTopic.strand === 'hinh_hoc_do_luong' && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenGeometryFromText(problemText)}
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                      >
+                        <Compass className="w-4 h-4" />
+                        Lab 2D
+                      </button>
+                    )}
+                  </div>
                 </div>
+                {diagramError && (
+                  <p className="text-xs text-red-700 mt-2 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    {diagramError}
+                  </p>
+                )}
               </div>
 
               {/* Clean 3-Step Hint Level Selector */}
@@ -585,6 +655,72 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
                 )}
               </div>
             </div>
+
+            {/* Optional Interactive AI Visual Diagram pinned right above the chat */}
+            {inlineDiagram && (
+              <div className="p-4 bg-[#F8FBFF] border-b border-[#CFE4F7] space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-extrabold text-[#0F294A]">{inlineDiagram.title}</div>
+                    <div className="text-xs text-slate-600">{inlineDiagram.subtitle}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInlineDiagram(null)}
+                    className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
+                    aria-label="Đóng sơ đồ minh họa"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <MathDiagramCanvas
+                  spec={inlineDiagram}
+                  highlightedLayers={
+                    inlineStepIdx !== null && inlineDiagram.steps[inlineStepIdx]
+                      ? new Set(inlineDiagram.steps[inlineStepIdx].highlightLayerIds)
+                      : null
+                  }
+                />
+
+                {inlineDiagram.steps.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setInlineStepIdx(null)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                        inlineStepIdx === null
+                          ? 'bg-[#0F294A] text-white'
+                          : 'bg-white text-slate-700 border border-slate-200'
+                      }`}
+                    >
+                      Toàn hình
+                    </button>
+                    {inlineDiagram.steps.map((st, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setInlineStepIdx(inlineStepIdx === idx ? null : idx)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                          inlineStepIdx === idx
+                            ? 'bg-[#1E6FD9] text-white'
+                            : 'bg-white text-[#0F294A] border border-[#CFE4F7] hover:bg-[#EBF4FF]'
+                        }`}
+                      >
+                        Bước {idx + 1}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {inlineStepIdx !== null && inlineDiagram.steps[inlineStepIdx] && (
+                  <div className="text-xs text-[#0F294A] bg-white border border-[#CFE4F7] rounded-xl p-2.5 leading-relaxed">
+                    <strong>{inlineDiagram.steps[inlineStepIdx].title}:</strong>{' '}
+                    {inlineDiagram.steps[inlineStepIdx].explanation}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Messages Thread */}
             <div className="flex-1 p-4 sm:p-6 space-y-5 overflow-y-auto max-h-[480px]">
