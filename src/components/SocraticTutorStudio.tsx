@@ -503,22 +503,22 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
           </div>
 
           {/* Right 8 cols: Live Socratic Dialogue */}
-          <div className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl flex flex-col min-h-[560px]">
-            <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-100">
+          <div className="lg:col-span-8 bg-white border-2 border-[#CFE4F7] rounded-2xl overflow-hidden shadow-[0_12px_28px_-14px_rgba(30,111,217,0.18)] flex flex-col min-h-[560px]">
+            <div className="flex items-center justify-between gap-3 px-6 py-4 bg-gradient-to-r from-[#1E6FD9] to-[#268CE8] text-white">
               <div className="flex items-center gap-3.5">
                 <img
                   src="/src/assets/images/mascot_socratix_owl_1798768933236.jpg"
                   alt="Gia sư cú Socratix"
                   referrerPolicy="no-referrer"
-                  className="w-11 h-11 rounded-full object-cover border border-slate-200 shrink-0"
+                  className="w-11 h-11 rounded-full object-cover border-2 border-[#FDE047] shrink-0"
                 />
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Cú Socratix · Gia sư Lớp 5</h3>
-                  <p className="text-sm text-slate-500">{activeTopic.shortTitle}</p>
+                  <h3 className="text-base font-extrabold text-white">Cú Socratix · Gia sư Lớp 5</h3>
+                  <p className="text-sm text-sky-100">{activeTopic.shortTitle}</p>
                 </div>
               </div>
               {sessionSaved && (
-                <span className="text-sm font-semibold text-emerald-700 flex items-center gap-1.5">
+                <span className="text-sm font-bold text-[#FDE047] flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4" />
                   Đã lưu
                 </span>
@@ -535,8 +535,8 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
                   <div
                     className={`max-w-[88%] rounded-2xl px-5 py-3.5 text-[15px] leading-relaxed ${
                       msg.role === 'user'
-                        ? 'bg-sky-700 text-white'
-                        : 'bg-slate-50 text-slate-800 border border-slate-200/80'
+                        ? 'bg-[#1E6FD9] text-white'
+                        : 'bg-[#F4FAFF] text-[#0F294A] border border-[#CFE4F7]'
                     }`}
                   >
                     <p className="whitespace-pre-line">{msg.text}</p>

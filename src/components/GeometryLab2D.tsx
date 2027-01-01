@@ -216,11 +216,11 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
       });
       ctx.closePath();
       ctx.fillStyle = metrics.validation.valid
-        ? 'rgba(2, 132, 199, 0.13)'
-        : 'rgba(217, 119, 6, 0.14)';
+        ? 'rgba(253, 224, 71, 0.36)'
+        : 'rgba(245, 158, 11, 0.22)';
       ctx.fill();
-      ctx.strokeStyle = metrics.validation.valid ? '#0284c7' : '#d97706';
-      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = metrics.validation.valid ? '#1e6fd9' : '#d97706';
+      ctx.lineWidth = 3;
       ctx.lineJoin = 'round';
       ctx.stroke();
 
@@ -831,16 +831,16 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
               </div>
 
               {/* Connected Socratic Mini-Coach */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-5">
-                <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+              <div className="bg-white border-2 border-[#CFE4F7] rounded-2xl overflow-hidden shadow-[0_10px_24px_-12px_rgba(30,111,217,0.18)]">
+                <div className="flex items-center justify-between gap-2 px-5 py-3.5 bg-gradient-to-r from-[#1E6FD9] to-[#268CE8] text-white">
                   <div className="flex items-center gap-2.5">
                     <img
                       src="/src/assets/images/mascot_socratix_owl_1798768933236.jpg"
                       alt="Gia sư cú Socratix"
                       referrerPolicy="no-referrer"
-                      className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                      className="w-10 h-10 rounded-full object-cover border-2 border-[#FDE047] shrink-0"
                     />
-                    <div className="text-sm font-bold text-slate-900">Hỏi Cú Socratix</div>
+                    <div className="text-sm font-extrabold">Hỏi Cú Socratix</div>
                   </div>
                   {onAskFullTutor && (
                     <button
@@ -851,21 +851,22 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
                           shape.topicId
                         )
                       }
-                      className="text-sm font-semibold text-sky-700 hover:text-sky-900 whitespace-nowrap"
+                      className="text-sm font-bold text-[#FDE047] hover:text-white whitespace-nowrap cursor-pointer"
                     >
                       Mở rộng →
                     </button>
                   )}
                 </div>
 
+                <div className="p-5">
                 <div className="space-y-3 max-h-60 overflow-y-auto pr-1 mb-3">
                   {coachMessages.map((msg, idx) => (
                     <div
                       key={idx}
                       className={`text-sm leading-relaxed rounded-xl p-3.5 ${
                         msg.role === 'user'
-                          ? 'bg-sky-700 text-white ml-6'
-                          : 'bg-slate-50 text-slate-800 border border-slate-200/80 mr-2'
+                          ? 'bg-[#1E6FD9] text-white ml-6'
+                          : 'bg-[#F4FAFF] text-[#0F294A] border border-[#CFE4F7] mr-2'
                       }`}
                     >
                       <p>{msg.text}</p>
@@ -910,12 +911,13 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
                   <button
                     type="submit"
                     disabled={coachLoading || !coachInput.trim()}
-                    className="px-3.5 py-2.5 bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white rounded-xl transition-colors"
+                    className="px-3.5 py-2.5 bg-[#1E6FD9] hover:bg-[#1657B5] disabled:opacity-50 text-white rounded-xl transition-colors"
                     aria-label="Gửi câu hỏi"
                   >
                     <Send className="w-4 h-4" />
                   </button>
                 </form>
+                </div>
               </div>
             </div>
           </div>

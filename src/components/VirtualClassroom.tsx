@@ -33,8 +33,6 @@ import {
   INITIAL_DEMO_STUDENTS,
   DemoStudentGap,
   THINKING_BADGES,
-  TEXTBOOKS,
-  TextbookId,
   getTopicById,
 } from '../data/grade5Curriculum';
 import { db, handleFirestoreError, OperationType } from '../firebase';
@@ -48,7 +46,6 @@ export interface ClassroomRecord {
   teacherId: string;
   name: string;
   grade: number;
-  textbook: TextbookId;
   joinCode: string;
   studentCount: number;
 }
@@ -94,7 +91,6 @@ const INITIAL_DEMO_CLASSROOMS: ClassroomRecord[] = [
     teacherId: 'demo-teacher',
     name: 'Lớp 5A1 · Toán Lớp 5',
     grade: 5,
-    textbook: 'ket_noi',
     joinCode: 'SOC5A1',
     studentCount: 36,
   },
@@ -156,7 +152,6 @@ export const VirtualClassroom: React.FC<VirtualClassroomProps> = ({
 
   // Create classroom form
   const [newClassName, setNewClassName] = useState('');
-  const [newTextbook, setNewTextbook] = useState<TextbookId>('ket_noi');
   const [creatingClass, setCreatingClass] = useState(false);
   const [classFeedback, setClassFeedback] = useState('');
 
@@ -205,7 +200,6 @@ export const VirtualClassroom: React.FC<VirtualClassroomProps> = ({
               teacherId: String(data.teacherId),
               name: String(data.name),
               grade: Number(data.grade) || 5,
-              textbook: (data.textbook as TextbookId) || 'ket_noi',
               joinCode: String(data.joinCode || 'SOC5A'),
               studentCount: Number(data.studentCount) || 32,
             };
@@ -322,7 +316,7 @@ export const VirtualClassroom: React.FC<VirtualClassroomProps> = ({
           teacherId: user.uid,
           name: safeName,
           grade: 5,
-          textbook: newTextbook,
+          textbook: 'ket_noi',
           joinCode,
           studentCount: 35,
           createdAt: serverTimestamp(),
@@ -336,7 +330,7 @@ export const VirtualClassroom: React.FC<VirtualClassroomProps> = ({
             classroomId: docRef.id,
             classroomName: safeName,
             teacherId: user.uid,
-            textbook: newTextbook,
+            textbook: 'ket_noi',
             createdAt: serverTimestamp(),
           });
         } catch (codeErr) {
@@ -348,7 +342,6 @@ export const VirtualClassroom: React.FC<VirtualClassroomProps> = ({
           teacherId: user.uid,
           name: safeName,
           grade: 5,
-          textbook: newTextbook,
           joinCode,
           studentCount: 35,
         };
@@ -369,7 +362,6 @@ export const VirtualClassroom: React.FC<VirtualClassroomProps> = ({
         teacherId: 'demo-teacher',
         name: safeName,
         grade: 5,
-        textbook: newTextbook,
         joinCode,
         studentCount: 35,
       };
@@ -471,7 +463,6 @@ export const VirtualClassroom: React.FC<VirtualClassroomProps> = ({
             teacherId: String(data.teacherId),
             name: String(data.classroomName),
             grade: 5,
-            textbook: (data.textbook as TextbookId) || 'ket_noi',
             joinCode: code,
             studentCount: 35,
           };
@@ -730,20 +721,9 @@ export const VirtualClassroom: React.FC<VirtualClassroomProps> = ({
                   value={newClassName}
                   onChange={(e) => setNewClassName(e.target.value)}
                   maxLength={78}
-                  placeholder="Ví dụ: Lớp 5B · TH Chu Văn An"
+                  placeholder="Ví dụ: Lớp 5B · TH Lê Văn Tám"
                   className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-600 focus:outline-none"
                 />
-                <select
-                  value={newTextbook}
-                  onChange={(e) => setNewTextbook(e.target.value as TextbookId)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-600 focus:outline-none"
-                >
-                  {TEXTBOOKS.map((tb) => (
-                    <option key={tb.id} value={tb.id}>
-                      SGK: {tb.name}
-                    </option>
-                  ))}
-                </select>
                 <button
                   type="submit"
                   disabled={creatingClass || newClassName.trim().length < 2}

@@ -1,7 +1,5 @@
 export type StrandId = 'so_phep_tinh' | 'hinh_hoc_do_luong' | 'thong_ke_xac_suat' | 'thuc_hanh_trai_nghiem';
 
-export type TextbookId = 'ket_noi' | 'chan_troi' | 'canh_dieu';
-
 export type DifficultyLevel = 'co_ban' | 'trung_binh' | 'nang_cao';
 
 export interface StrandInfo {
@@ -24,7 +22,7 @@ export interface CurriculumNode {
   semester: 1 | 2;
   difficulty: DifficultyLevel;
   prerequisites: string[];
-  textbookWeeks: Record<TextbookId, string>;
+  weekLabel: string;
   objectives: string[];
   keyFormulas: string[];
   commonMistake: string;
@@ -32,12 +30,6 @@ export interface CurriculumNode {
   geometryPresetId?: string;
   graphPos: { x: number; y: number };
 }
-
-export const TEXTBOOKS: { id: TextbookId; name: string }[] = [
-  { id: 'ket_noi', name: 'Kết nối tri thức' },
-  { id: 'chan_troi', name: 'Chân trời sáng tạo' },
-  { id: 'canh_dieu', name: 'Cánh diều' },
-];
 
 export const STRANDS: StrandInfo[] = [
   {
@@ -93,7 +85,7 @@ export const GRADE5_CURRICULUM: CurriculumNode[] = [
     semester: 1,
     difficulty: 'co_ban',
     prerequisites: [],
-    textbookWeeks: { ket_noi: 'Tuần 1–2', chan_troi: 'Tuần 1–2', canh_dieu: 'Tuần 1–2' },
+    weekLabel: 'Tuần 1–2',
     objectives: [
       'Nhận biết phân số thập phân (mẫu số 10, 100, 1000) và chuyển đổi từ phân số thường.',
       'Đọc, viết hỗn số và chuyển hỗn số thành phân số để tính toán.',
@@ -112,7 +104,7 @@ export const GRADE5_CURRICULUM: CurriculumNode[] = [
     semester: 1,
     difficulty: 'co_ban',
     prerequisites: ['g5-sp-01'],
-    textbookWeeks: { ket_noi: 'Tuần 4–6', chan_troi: 'Tuần 5–7', canh_dieu: 'Tuần 4–6' },
+    weekLabel: 'Tuần 4–6',
     objectives: [
       'Xác định hàng phần mười, phần trăm, phần nghìn trong số thập phân.',
       'So sánh, sắp xếp và làm tròn số thập phân đến số tự nhiên hoặc hàng phần mười, phần trăm.',
@@ -131,7 +123,7 @@ export const GRADE5_CURRICULUM: CurriculumNode[] = [
     semester: 1,
     difficulty: 'trung_binh',
     prerequisites: ['g5-sp-02'],
-    textbookWeeks: { ket_noi: 'Tuần 7–11', chan_troi: 'Tuần 8–12', canh_dieu: 'Tuần 7–11' },
+    weekLabel: 'Tuần 7–11',
     objectives: [
       'Đặt tính và tính thành thạo cộng, trừ, nhân, chia số thập phân.',
       'Nhân nhẩm và chia nhẩm với 10, 100, 1000 và 0,1; 0,01; 0,001.',
@@ -150,7 +142,7 @@ export const GRADE5_CURRICULUM: CurriculumNode[] = [
     semester: 2,
     difficulty: 'nang_cao',
     prerequisites: ['g5-sp-03'],
-    textbookWeeks: { ket_noi: 'Tuần 19–21', chan_troi: 'Tuần 20–22', canh_dieu: 'Tuần 19–21' },
+    weekLabel: 'Tuần 19–21',
     objectives: [
       'Tìm tỉ số phần trăm của hai số (a : b × 100%).',
       'Tìm giá trị phần trăm của một số và tìm một số khi biết giá trị phần trăm của nó.',
@@ -171,7 +163,7 @@ export const GRADE5_CURRICULUM: CurriculumNode[] = [
     semester: 1,
     difficulty: 'co_ban',
     prerequisites: ['g5-sp-03'],
-    textbookWeeks: { ket_noi: 'Tuần 13–14', chan_troi: 'Tuần 14–15', canh_dieu: 'Tuần 13–14' },
+    weekLabel: 'Tuần 13–14',
     objectives: [
       'Nhận diện đúng đáy và đường cao tương ứng trong tam giác nhọn, tam giác vuông và tam giác tù.',
       'Tính diện tích hình tam giác khi cùng đơn vị đo: S = (a × h) : 2.',
@@ -191,7 +183,7 @@ export const GRADE5_CURRICULUM: CurriculumNode[] = [
     semester: 1,
     difficulty: 'trung_binh',
     prerequisites: ['g5-hh-01'],
-    textbookWeeks: { ket_noi: 'Tuần 14–15', chan_troi: 'Tuần 15–16', canh_dieu: 'Tuần 14–15' },
+    weekLabel: 'Tuần 14–15',
     objectives: [
       'Nhận biết hai đáy song song (đáy lớn, đáy bé) và chiều cao của hình thang.',
       'Vận dụng công thức S = (a + b) × h : 2 cho hình thang thường và hình thang vuông.',
@@ -211,7 +203,7 @@ export const GRADE5_CURRICULUM: CurriculumNode[] = [
     semester: 1,
     difficulty: 'trung_binh',
     prerequisites: ['g5-sp-03'],
-    textbookWeeks: { ket_noi: 'Tuần 16–17', chan_troi: 'Tuần 17–18', canh_dieu: 'Tuần 16–17' },
+    weekLabel: 'Tuần 16–17',
     objectives: [
       'Phân biệt bán kính (r) và đường kính (d = 2 × r) trên hình vẽ.',
       'Tính chu vi C = d × 3,14 = r × 2 × 3,14 và diện tích S = r × r × 3,14.',
@@ -231,7 +223,7 @@ export const GRADE5_CURRICULUM: CurriculumNode[] = [
     semester: 2,
     difficulty: 'nang_cao',
     prerequisites: ['g5-hh-02', 'g5-hh-03'],
-    textbookWeeks: { ket_noi: 'Tuần 22–25', chan_troi: 'Tuần 23–26', canh_dieu: 'Tuần 22–25' },
+    weekLabel: 'Tuần 22–25',
     objectives: [
       'Tính diện tích xung quanh, diện tích toàn phần và thể tích hình hộp chữ nhật, hình lập phương.',
       'Chuyển đổi chính xác đơn vị đo thể tích cm³, dm³, m³ (mỗi hàng gấp 1000 lần).',
@@ -251,7 +243,7 @@ export const GRADE5_CURRICULUM: CurriculumNode[] = [
     semester: 2,
     difficulty: 'nang_cao',
     prerequisites: ['g5-sp-03'],
-    textbookWeeks: { ket_noi: 'Tuần 27–30', chan_troi: 'Tuần 28–31', canh_dieu: 'Tuần 27–30' },
+    weekLabel: 'Tuần 27–30',
     objectives: [
       'Cộng, trừ, nhân, chia số đo thời gian (giờ, phút, giây) và đổi sang số thập phân.',
       'Vận dụng bộ ba công thức s = v × t, v = s : t, t = s : v cho bài toán đi cùng chiều / ngược chiều.',
@@ -272,7 +264,7 @@ export const GRADE5_CURRICULUM: CurriculumNode[] = [
     semester: 2,
     difficulty: 'trung_binh',
     prerequisites: ['g5-sp-04', 'g5-hh-03'],
-    textbookWeeks: { ket_noi: 'Tuần 21–22', chan_troi: 'Tuần 22–23', canh_dieu: 'Tuần 21–22' },
+    weekLabel: 'Tuần 21–22',
     objectives: [
       'Đọc và mô tả dữ liệu biểu diễn trên biểu đồ hình quạt tròn (tổng các phần = 100%).',
       'Tính số lượng cụ thể từng nhóm khi biết tổng số đối tượng khảo sát.',
@@ -291,7 +283,7 @@ export const GRADE5_CURRICULUM: CurriculumNode[] = [
     semester: 2,
     difficulty: 'trung_binh',
     prerequisites: ['g5-sp-04'],
-    textbookWeeks: { ket_noi: 'Tuần 26', chan_troi: 'Tuần 27', canh_dieu: 'Tuần 26' },
+    weekLabel: 'Tuần 26',
     objectives: [
       'Ghi chép kết quả thí nghiệm lặp lại nhiều lần (tung đồng xu, quay vòng quay, rút thẻ).',
       'Dùng tỉ số (phân số hoặc %) mô tả số lần xuất hiện của một sự kiện so với tổng số lần thực hiện.',
@@ -312,7 +304,7 @@ export const GRADE5_CURRICULUM: CurriculumNode[] = [
     semester: 1,
     difficulty: 'nang_cao',
     prerequisites: ['g5-hh-01', 'g5-hh-02', 'g5-hh-03'],
-    textbookWeeks: { ket_noi: 'Tuần 18', chan_troi: 'Tuần 18', canh_dieu: 'Tuần 18' },
+    weekLabel: 'Tuần 18',
     objectives: [
       'Ghép và đo trực tiếp các mảnh đất hình tam giác, hình thang, hình tròn trên lưới ô ly.',
       'Tính tổng diện tích trồng hoa và chi phí mua hạt giống theo số thập phân.',

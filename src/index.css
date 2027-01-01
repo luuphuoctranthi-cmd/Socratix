@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-brand: "Baloo 2", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -9,8 +10,8 @@
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    color: #0f172a;
-    background-color: #f8fafc;
+    color: #0f294a;
+    background-color: #f4faff;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -19,8 +20,22 @@
   }
 
   button, a, input, select, textarea {
-    outline-color: #0284c7;
+    outline-color: #1e6fd9;
   }
+}
+
+.bg-math-grid {
+  background-color: #f4faff;
+  background-image:
+    linear-gradient(to right, rgba(30, 111, 217, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 111, 217, 0.065) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.card-socratix {
+  background-color: #ffffff;
+  border: 1.5px solid #cde3f8;
+  box-shadow: 0 12px 28px -14px rgba(30, 111, 217, 0.16);
 }
 
 .tabular-nums {
@@ -37,10 +52,11 @@
 }
 
 @media print {
-  header, footer {
+  header, aside, footer {
     display: none !important;
   }
-  body {
+  body, .bg-math-grid {
     background: #ffffff !important;
+    background-image: none !important;
   }
 }

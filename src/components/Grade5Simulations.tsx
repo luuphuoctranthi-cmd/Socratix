@@ -4,7 +4,6 @@ import {
   Pause,
   RotateCcw,
   Box,
-  Car,
   PieChart,
   Dices,
   AlertTriangle,
@@ -16,6 +15,54 @@ import { formatVN, round2 } from '../utils/geometryMath';
 interface SimulationProps {
   onAskTutor: (problemText: string, topicId: string) => void;
 }
+
+/**
+ * Side-view car SVG facing RIGHT by default (windshield & bright headlight on right).
+ * Flipping with -scale-x-100 makes Xe B face LEFT toward Xe A in opposite-direction motion!
+ */
+const SideViewCar: React.FC<{
+  direction: 'right' | 'left';
+  bodyColor: string;
+  roofColor: string;
+  label: string;
+}> = ({ direction, bodyColor, roofColor, label }) => (
+  <svg
+    viewBox="0 0 72 34"
+    className={`w-14 h-7 drop-shadow-sm transition-transform duration-200 ${
+      direction === 'left' ? '-scale-x-100' : ''
+    }`}
+    role="img"
+    aria-label={label}
+  >
+    {/* Subtle headlight beam pointing right (front of car) */}
+    <polygon points="62,19 72,15 72,24" fill="#FDE047" opacity="0.55" />
+    {/* Lower Car Chassis */}
+    <path
+      d="M 6 24 L 6 17 C 6 15 8 14 11 14 L 18 14 L 25 6 C 27 4 30 4 34 4 L 44 4 C 48 4 51 6 54 12 L 60 14 C 63 15 64 17 64 20 L 64 24 C 64 25.5 62.5 26 60 26 L 10 26 C 7.5 26 6 25 6 24 Z"
+      fill={bodyColor}
+      stroke="#0F294A"
+      strokeWidth="2"
+      strokeLinejoin="round"
+    />
+    {/* Roof Accent */}
+    <path
+      d="M 24 13 L 28 7 C 29.5 6 31.5 6 34 6 L 43 6 C 46 6 48.5 7.5 50.5 13 Z"
+      fill={roofColor}
+    />
+    {/* Front & Rear Windows */}
+    <path d="M 37 7.5 L 43 7.5 C 45.5 7.5 47.5 9 49 13 L 37 13 Z" fill="#E0F2FE" stroke="#0F294A" strokeWidth="1.4" />
+    <path d="M 26.5 13 L 29.5 7.5 L 35 7.5 L 35 13 Z" fill="#BAE6FD" stroke="#0F294A" strokeWidth="1.4" />
+    {/* Headlight (Front = Right) */}
+    <rect x="59" y="16.5" width="4.5" height="4" rx="1.5" fill="#FEF08A" stroke="#CA8A04" strokeWidth="1" />
+    {/* Taillight (Rear = Left) */}
+    <rect x="6.5" y="16.5" width="3.5" height="4" rx="1" fill="#EF4444" />
+    {/* Wheels */}
+    <circle cx="19" cy="26" r="5.2" fill="#1E293B" stroke="#0F172A" strokeWidth="1.5" />
+    <circle cx="19" cy="26" r="2.2" fill="#E2E8F0" />
+    <circle cx="51" cy="26" r="5.2" fill="#1E293B" stroke="#0F172A" strokeWidth="1.5" />
+    <circle cx="51" cy="26" r="2.2" fill="#E2E8F0" />
+  </svg>
+);
 
 /* ============================================================================
  * 1. MÔ PHỎNG TOÁN CHUYỂN ĐỘNG ĐỀU (s = v × t) — HKII LỚP 5
@@ -163,13 +210,25 @@ export const MotionSimulationLab: React.FC<SimulationProps> = ({ onAskTutor }) =
             <span>{mode === 'same_direction' ? `${formatVN(maxTrackKm)} km` : `B (${distanceKm} km)`}</span>
           </div>
 
-          {/* Road Track */}
-          <div className="relative h-32 bg-white border border-slate-200 rounded-xl px-8 flex items-center">
-            <div className="relative w-full h-3.5 bg-slate-200 rounded-full">
+          {/* Road Track with 2 clear lanes & head-to-head cars for opposite direction */}
+          <div className="relative h-44 bg-white border border-slate-200 rounded-xl px-9 flex items-center">
+            <div className="relative w-full h-14 bg-slate-700 rounded-2xl shadow-inner flex items-center">
+              {/* Dashed road centerline */}
+              <div className="w-full border-t-2 border-dashed border-white/55" />
+
+              {/* Distance traveled bar for Car A */}
               <div
-                className="absolute left-0 top-0 h-3.5 bg-sky-500/40 rounded-l-full"
+                className="absolute left-0 top-0 h-1.5 bg-sky-400 rounded-tl-2xl"
                 style={{ width: `${Math.min(100, pctA)}%` }}
               />
+              {/* Distance traveled bar for Car B (from right when opposite) */}
+              {mode === 'opposite' && (
+                <div
+                  className="absolute right-0 bottom-0 h-1.5 bg-emerald-400 rounded-br-2xl"
+                  style={{ width: `${Math.min(100, 100 - pctB)}%` }}
+                />
+              )}
+
               {mode === 'same_direction' && maxTrackKm > 0 && (
                 <div
                   className="absolute -top-7 -translate-x-1/2 text-xs font-mono font-semibold text-slate-500"
@@ -179,30 +238,40 @@ export const MotionSimulationLab: React.FC<SimulationProps> = ({ onAskTutor }) =
                 </div>
               )}
 
-              {/* Vehicle A */}
+              {/* Vehicle A (always drives LEFT → RIGHT, facing RIGHT) */}
               <div
-                className="absolute -top-9 -translate-x-1/2 flex flex-col items-center transition-transform duration-75"
+                className="absolute -top-11 -translate-x-1/2 flex flex-col items-center transition-transform duration-75 z-10"
                 style={{ left: `${Math.min(100, pctA)}%` }}
               >
-                <span className="text-xs font-bold text-sky-900 whitespace-nowrap bg-sky-50 border border-sky-200 rounded-md px-2 py-0.5 mb-1 font-mono tabular-nums">
-                  Xe A · {formatVN(posA)} km
+                <span className="text-xs font-bold text-sky-900 whitespace-nowrap bg-sky-50 border border-sky-200 rounded-md px-2 py-0.5 mb-1 font-mono tabular-nums shadow-xs">
+                  Xe A → · {formatVN(posA)} km
                 </span>
-                <div className="w-8 h-8 rounded-full bg-sky-700 text-white flex items-center justify-center shadow-xs">
-                  <Car className="w-4 h-4" />
-                </div>
+                <SideViewCar
+                  direction="right"
+                  bodyColor="#1E6FD9"
+                  roofColor="#60A5FA"
+                  label="Xe ô tô A đang đi sang phải"
+                />
               </div>
 
-              {/* Vehicle B */}
+              {/* Vehicle B (faces LEFT toward Xe A in opposite mode; faces RIGHT in same-direction mode) */}
               {mode !== 'single' && (
                 <div
-                  className="absolute top-3.5 -translate-x-1/2 flex flex-col items-center transition-transform duration-75"
+                  className="absolute top-6 -translate-x-1/2 flex flex-col items-center transition-transform duration-75 z-10"
                   style={{ left: `${Math.min(100, pctB)}%` }}
                 >
-                  <div className="w-8 h-8 rounded-full bg-emerald-700 text-white flex items-center justify-center shadow-xs mt-1">
-                    <Car className="w-4 h-4" />
-                  </div>
-                  <span className="text-xs font-bold text-emerald-900 whitespace-nowrap bg-emerald-50 border border-emerald-200 rounded-md px-2 py-0.5 mt-1 font-mono tabular-nums">
-                    Xe B · {formatVN(posB)} km
+                  <SideViewCar
+                    direction={mode === 'opposite' ? 'left' : 'right'}
+                    bodyColor="#059669"
+                    roofColor="#34D399"
+                    label={
+                      mode === 'opposite'
+                        ? 'Xe ô tô B đang quay đầu đi ngược chiều sang trái'
+                        : 'Xe ô tô B đang đi cùng chiều sang phải'
+                    }
+                  />
+                  <span className="text-xs font-bold text-emerald-900 whitespace-nowrap bg-emerald-50 border border-emerald-200 rounded-md px-2 py-0.5 mt-1 font-mono tabular-nums shadow-xs">
+                    {mode === 'opposite' ? '← Xe B' : 'Xe B →'} · {formatVN(posB)} km
                   </span>
                 </div>
               )}
