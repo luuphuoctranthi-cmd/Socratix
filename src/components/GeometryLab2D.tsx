@@ -15,7 +15,12 @@ import {
   Minimize2,
   ChevronDown,
   ChevronUp,
+  Mic,
+  Square,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { useVietnameseVoice } from '../hooks/useVietnameseVoice';
 import {
   MotionSimulationLab,
   SolidBoxNetLab,
@@ -83,6 +88,26 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
   ]);
   const [coachInput, setCoachInput] = useState('');
   const [coachLoading, setCoachLoading] = useState(false);
+  const coachInputRef = useRef(coachInput);
+  const wordProblemInputRef = useRef(wordProblemInput);
+
+  useEffect(() => {
+    coachInputRef.current = coachInput;
+  }, [coachInput]);
+
+  useEffect(() => {
+    wordProblemInputRef.current = wordProblemInput;
+  }, [wordProblemInput]);
+
+  const voice = useVietnameseVoice({
+    onTranscriptUpdate: (fullText) => setCoachInput(fullText),
+    getCurrentInput: () => coachInputRef.current,
+  });
+
+  const problemVoice = useVietnameseVoice({
+    onTranscriptUpdate: (fullText) => setWordProblemInput(fullText),
+    getCurrentInput: () => wordProblemInputRef.current,
+  });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const draggingIndexRef = useRef<number | null>(null);
@@ -408,6 +433,7 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
   };
 
   const handleParseWordProblem = async (textOverride?: string) => {
+    problemVoice.stopListening();
     const textToParse = (textOverride ?? wordProblemInput).trim();
     if (!textToParse) return;
     setParsingText(true);
@@ -443,6 +469,10 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
   };
 
   const handleAskLabCoach = async (customText?: string) => {
+    voice.stopListening();
+    if (voice.autoSpeak) {
+      voice.primeSpeech();
+    }
     const q = (customText ?? coachInput).trim();
     if (!q || coachLoading) return;
     const nextHistory: LabCoachMessage[] = [...coachMessages, { role: 'user', text: q }];
@@ -483,14 +513,19 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
         throw new Error('Máy chủ Gia sư AI chưa sẵn sàng trên tên miền này. Hãy đồng bộ bản cập nhật mới nhất lên GitHub/Vercel và thêm GEMINI_API_KEY.');
       }
       if (!res.ok) throw new Error(data.error || 'Lỗi Gia sư AI.');
+      const replyText = data.reply || 'Con thử nêu công thức hoặc số đo trên hình trước nhé!';
+      const nextIndex = nextHistory.length;
       setCoachMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          text: data.reply || 'Con thử nêu công thức hoặc số đo trên hình trước nhé!',
+          text: replyText,
           quickReplies: Array.isArray(data.suggestedQuickReplies) ? data.suggestedQuickReplies : [],
         },
       ]);
+      if (voice.autoSpeak) {
+        voice.speakText(replyText, `lab-${nextIndex}`);
+      }
     } catch (err) {
       setCoachMessages((prev) => [
         ...prev,
@@ -611,47 +646,128 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
 
       {labTab === 'plane2d' && (
         <div>
-          {/* Clean, Minimal Text-to-2D Converter Bar */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 mb-6">
-            <div className="flex flex-col md:flex-row gap-3">
-              <input
-                type="text"
-                value={wordProblemInput}
-                onChange={(e) => setWordProblemInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleParseWordProblem();
-                }}
-                placeholder="Nhập đề bài hình học để tự dựng hình (VD: Hình thang đáy 4 cm, 10 cm, cao 5 cm)..."
-                className="flex-1 px-4 py-2.5 text-[15px] bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-600 focus:outline-none"
-              />
+          {/* Clean, Minimal Text-to-2D Converter Bar with Live Vietnamese Voice Input */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 mb-6 space-y-2.5">
+            {problemVoice.isListening && (
+              <div className="flex items-center justify-between gap-2 bg-red-50 border border-red-200 text-red-900 rounded-xl px-3.5 py-2 text-sm">
+                <div className="flex items-center gap-2 font-semibold min-w-0">
+                  <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse shrink-0" />
+                  <span className="truncate">
+                    {problemVoice.listeningMode === 'recorder'
+                      ? 'Đang thu giọng đọc đề... Nói xong ngừng 2 giây hoặc bấm Xong để chữ hiện ra!'
+                      : 'Đang nghe con đọc đề bài... Chữ sẽ tự chạy vào ô bên dưới!'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={problemVoice.stopListening}
+                  className="px-2.5 py-1 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg shrink-0 cursor-pointer"
+                >
+                  {problemVoice.listeningMode === 'recorder' ? 'Xong' : 'Dừng'}
+                </button>
+              </div>
+            )}
+
+            {problemVoice.isTranscribing && (
+              <div className="flex items-center gap-2 bg-[#EBF4FF] border border-[#BFDBFE] text-[#0F294A] rounded-xl px-3.5 py-2 text-sm font-semibold">
+                <Loader2 className="w-4 h-4 animate-spin text-[#1E6FD9] shrink-0" />
+                Đang chuyển lời đọc đề thành chữ...
+              </div>
+            )}
+
+            {problemVoice.voiceError && (
+              <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3.5 py-2 text-sm">
+                <span>{problemVoice.voiceError}</span>
+                <button
+                  type="button"
+                  onClick={problemVoice.clearVoiceError}
+                  className="text-xs font-bold text-amber-800 hover:text-amber-950 shrink-0 cursor-pointer"
+                >
+                  Đóng
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-col md:flex-row gap-2.5">
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                {problemVoice.sttSupported && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      voice.stopListening();
+                      voice.stopSpeaking();
+                      problemVoice.toggleListening();
+                    }}
+                    disabled={parsingText || problemVoice.isTranscribing}
+                    title={
+                      problemVoice.isListening
+                        ? 'Bấm để dừng ghi âm'
+                        : 'Bấm để đọc đề bài bằng giọng nói tiếng Việt'
+                    }
+                    aria-label={problemVoice.isListening ? 'Dừng ghi âm đề bài' : 'Đọc đề bài bằng micro'}
+                    className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm font-bold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                      problemVoice.isListening
+                        ? 'bg-red-600 hover:bg-red-700 text-white border-red-600 animate-pulse'
+                        : 'bg-[#EBF4FF] hover:bg-sky-100 text-[#1E6FD9] border-[#BFDBFE]'
+                    }`}
+                  >
+                    {problemVoice.isListening ? (
+                      <>
+                        <Square className="w-4 h-4 fill-current" />
+                        <span>Dừng</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="w-4 h-4" />
+                        <span>Nói đề</span>
+                      </>
+                    )}
+                  </button>
+                )}
+                <input
+                  type="text"
+                  value={wordProblemInput}
+                  onChange={(e) => setWordProblemInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleParseWordProblem();
+                  }}
+                  placeholder={
+                    problemVoice.isListening
+                      ? 'Đang nghe con đọc đề bài...'
+                      : 'Nói hoặc nhập đề bài hình học (VD: Hình thang đáy 4 cm, 10 cm, cao 5 cm)...'
+                  }
+                  className="flex-1 min-w-0 px-4 py-2.5 text-[15px] bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-600 focus:outline-none"
+                />
+              </div>
               <button
                 type="button"
                 disabled={parsingText || !wordProblemInput.trim()}
                 onClick={() => handleParseWordProblem()}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-sky-700 hover:bg-sky-800 disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-sky-700 hover:bg-sky-800 disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
               >
                 {parsingText ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
                 Dựng hình từ đề
               </button>
             </div>
-            <div className="flex flex-wrap items-center gap-3 mt-2.5 text-sm">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
               <span className="text-slate-500">Dựng nhanh:</span>
               {QUICK_PARSE_SAMPLES.map((s) => (
                 <button
                   key={s.label}
                   type="button"
                   onClick={() => {
+                    problemVoice.stopListening();
                     setWordProblemInput(s.text);
                     handleParseWordProblem(s.text);
                   }}
-                  className="font-semibold text-sky-700 hover:text-sky-900 underline underline-offset-4"
+                  className="font-semibold text-sky-700 hover:text-sky-900 underline underline-offset-4 cursor-pointer"
                 >
                   {s.label}
                 </button>
               ))}
             </div>
             {parseError && (
-              <p className="text-sm text-red-700 mt-2 flex items-center gap-1.5">
+              <p className="text-sm text-red-700 flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 {parseError}
               </p>
@@ -832,91 +948,214 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
 
               {/* Connected Socratic Mini-Coach */}
               <div className="bg-white border-2 border-[#CFE4F7] rounded-2xl overflow-hidden shadow-[0_10px_24px_-12px_rgba(30,111,217,0.18)]">
-                <div className="flex items-center justify-between gap-2 px-5 py-3.5 bg-gradient-to-r from-[#1E6FD9] to-[#268CE8] text-white">
-                  <div className="flex items-center gap-2.5">
+                <div className="flex items-center justify-between gap-2 px-4 py-3.5 bg-gradient-to-r from-[#1E6FD9] to-[#268CE8] text-white">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <img
                       src="/src/assets/images/mascot_socratix_owl_1798768933236.jpg"
                       alt="Gia sư cú Socratix"
                       referrerPolicy="no-referrer"
                       className="w-10 h-10 rounded-full object-cover border-2 border-[#FDE047] shrink-0"
                     />
-                    <div className="text-sm font-extrabold">Hỏi Cú Socratix</div>
+                    <div className="text-sm font-extrabold truncate">Hỏi Cú Socratix</div>
                   </div>
-                  {onAskFullTutor && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAskFullTutor(
-                          `Quan sát ${shape.name} có ${metrics.formulaBreakdown}. Hãy gợi mở giúp con từng bước hiểu cách tính.`,
-                          shape.topicId
-                        )
-                      }
-                      className="text-sm font-bold text-[#FDE047] hover:text-white whitespace-nowrap cursor-pointer"
-                    >
-                      Mở rộng →
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {voice.ttsSupported && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!voice.autoSpeak) voice.primeSpeech();
+                          voice.setAutoSpeak((v) => !v);
+                        }}
+                        title={voice.autoSpeak ? 'Tắt chế độ tự động đọc' : 'Bật chế độ tự động đọc'}
+                        aria-label={voice.autoSpeak ? 'Tắt loa tự động' : 'Bật loa tự động'}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                          voice.autoSpeak
+                            ? 'bg-white/20 hover:bg-white/30 text-white border border-white/35'
+                            : 'bg-slate-900/20 hover:bg-slate-900/30 text-sky-100 border border-white/20'
+                        }`}
+                      >
+                        {voice.autoSpeak ? (
+                          <Volume2 className={`w-3.5 h-3.5 ${voice.isSpeaking ? 'animate-pulse text-[#FDE047]' : ''}`} />
+                        ) : (
+                          <VolumeX className="w-3.5 h-3.5" />
+                        )}
+                        <span>{voice.autoSpeak ? 'Loa' : 'Tắt'}</span>
+                      </button>
+                    )}
+                    {onAskFullTutor && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAskFullTutor(
+                            `Quan sát ${shape.name} có ${metrics.formulaBreakdown}. Hãy gợi mở giúp con từng bước hiểu cách tính.`,
+                            shape.topicId
+                          )
+                        }
+                        className="text-sm font-bold text-[#FDE047] hover:text-white whitespace-nowrap cursor-pointer"
+                      >
+                        Mở rộng →
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                <div className="p-5">
-                <div className="space-y-3 max-h-60 overflow-y-auto pr-1 mb-3">
-                  {coachMessages.map((msg, idx) => (
-                    <div
-                      key={idx}
-                      className={`text-sm leading-relaxed rounded-xl p-3.5 ${
-                        msg.role === 'user'
-                          ? 'bg-[#1E6FD9] text-white ml-6'
-                          : 'bg-[#F4FAFF] text-[#0F294A] border border-[#CFE4F7] mr-2'
-                      }`}
-                    >
-                      <p>{msg.text}</p>
-                      {msg.quickReplies && msg.quickReplies.length > 0 && idx === coachMessages.length - 1 && (
-                        <div className="flex flex-wrap gap-2 mt-3">
-                          {msg.quickReplies.map((qr, qIdx) => (
-                            <button
-                              key={qIdx}
-                              type="button"
-                              onClick={() => handleAskLabCoach(qr)}
-                              className="text-left text-sm font-semibold text-sky-800 bg-white border border-sky-200 hover:bg-sky-50 rounded-lg px-3 py-1.5 transition-colors"
-                            >
-                              {qr}
-                            </button>
-                          ))}
+                <div className="p-4 sm:p-5">
+                  <div className="space-y-3 max-h-60 overflow-y-auto pr-1 mb-3">
+                    {coachMessages.map((msg, idx) => {
+                      const msgKey = `lab-${idx}`;
+                      const isLoadingThis = voice.isLoadingSpeech && voice.speakingMessageKey === msgKey;
+                      const isReadingThis = voice.isSpeaking && voice.speakingMessageKey === msgKey;
+                      return (
+                        <div
+                          key={idx}
+                          className={`text-sm leading-relaxed rounded-xl p-3.5 ${
+                            msg.role === 'user'
+                              ? 'bg-[#1E6FD9] text-white ml-6'
+                              : 'bg-[#F4FAFF] text-[#0F294A] border border-[#CFE4F7] mr-2'
+                          }`}
+                        >
+                          <p>{msg.text}</p>
+                          {msg.role === 'assistant' && voice.ttsSupported && (
+                            <div className="mt-2 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (isReadingThis || isLoadingThis) {
+                                    voice.stopSpeaking();
+                                  } else {
+                                    voice.primeSpeech();
+                                    void voice.speakText(msg.text, msgKey);
+                                  }
+                                }}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                                  isReadingThis || isLoadingThis
+                                    ? 'bg-[#1E6FD9] text-white'
+                                    : 'text-[#1E6FD9] hover:bg-[#EBF4FF]'
+                                }`}
+                              >
+                                {isLoadingThis ? (
+                                  <>
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                    Đang tạo...
+                                  </>
+                                ) : isReadingThis ? (
+                                  <>
+                                    <Square className="w-2.5 h-2.5 fill-current" />
+                                    Dừng
+                                  </>
+                                ) : (
+                                  <>
+                                    <Volume2 className="w-3.5 h-3.5" />
+                                    Nghe cô đọc
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          )}
+                          {msg.quickReplies && msg.quickReplies.length > 0 && idx === coachMessages.length - 1 && (
+                            <div className="flex flex-wrap gap-2 mt-2.5">
+                              {msg.quickReplies.map((qr, qIdx) => (
+                                <button
+                                  key={qIdx}
+                                  type="button"
+                                  onClick={() => handleAskLabCoach(qr)}
+                                  className="text-left text-sm font-semibold text-sky-800 bg-white border border-sky-200 hover:bg-sky-50 rounded-lg px-3 py-1.5 transition-colors cursor-pointer"
+                                >
+                                  {qr}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  ))}
-                  {coachLoading && (
-                    <div className="text-sm text-slate-500 flex items-center gap-2 px-1">
-                      <Loader2 className="w-4 h-4 animate-spin text-sky-700" />
-                      Đang xem số đo hình vẽ...
+                      );
+                    })}
+                    {coachLoading && (
+                      <div className="text-sm text-slate-500 flex items-center gap-2 px-1">
+                        <Loader2 className="w-4 h-4 animate-spin text-sky-700" />
+                        Đang xem số đo hình vẽ...
+                      </div>
+                    )}
+                  </div>
+
+                  {voice.isListening && (
+                    <div className="mb-2 flex items-center justify-between gap-2 bg-red-50 border border-red-200 text-red-900 rounded-xl px-3 py-2 text-xs font-semibold">
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse shrink-0" />
+                        <span className="truncate">
+                          {voice.listeningMode === 'recorder'
+                            ? 'Đang thu giọng... Nói xong bấm Xong nhé!'
+                            : 'Đang nghe trực tiếp...'}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={voice.stopListening}
+                        className="px-2 py-0.5 rounded bg-red-600 text-white shrink-0 cursor-pointer"
+                      >
+                        {voice.listeningMode === 'recorder' ? 'Xong' : 'Dừng'}
+                      </button>
                     </div>
                   )}
-                </div>
 
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    handleAskLabCoach();
-                  }}
-                  className="flex gap-2"
-                >
-                  <input
-                    type="text"
-                    value={coachInput}
-                    onChange={(e) => setCoachInput(e.target.value)}
-                    placeholder="Hỏi về hình đang vẽ..."
-                    className="flex-1 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-600 focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={coachLoading || !coachInput.trim()}
-                    className="px-3.5 py-2.5 bg-[#1E6FD9] hover:bg-[#1657B5] disabled:opacity-50 text-white rounded-xl transition-colors"
-                    aria-label="Gửi câu hỏi"
+                  {voice.isTranscribing && (
+                    <div className="mb-2 flex items-center gap-1.5 bg-[#EBF4FF] border border-[#BFDBFE] text-[#0F294A] rounded-xl px-3 py-2 text-xs font-semibold">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1E6FD9]" />
+                      Đang chuyển giọng nói thành chữ...
+                    </div>
+                  )}
+
+                  {voice.voiceError && (
+                    <div className="mb-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                      {voice.voiceError}
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleAskLabCoach();
+                    }}
+                    className="flex gap-2"
                   >
-                    <Send className="w-4 h-4" />
-                  </button>
-                </form>
+                    {voice.sttSupported && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          problemVoice.stopListening();
+                          voice.toggleListening();
+                        }}
+                        disabled={coachLoading || voice.isTranscribing}
+                        aria-label={voice.isListening ? 'Dừng ghi âm' : 'Nói bằng micro'}
+                        title={voice.isListening ? 'Dừng ghi âm' : 'Bấm để nói trực tiếp'}
+                        className={`px-3 py-2.5 rounded-xl border transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${
+                          voice.isListening
+                            ? 'bg-red-600 hover:bg-red-700 text-white border-red-600 animate-pulse'
+                            : 'bg-[#EBF4FF] hover:bg-sky-100 text-[#1E6FD9] border-[#BFDBFE]'
+                        }`}
+                      >
+                        {voice.isListening ? (
+                          <Square className="w-4 h-4 fill-current" />
+                        ) : (
+                          <Mic className="w-4 h-4" />
+                        )}
+                      </button>
+                    )}
+                    <input
+                      type="text"
+                      value={coachInput}
+                      onChange={(e) => setCoachInput(e.target.value)}
+                      placeholder={voice.isListening ? 'Đang nghe con nói...' : 'Nói hoặc gõ câu hỏi...'}
+                      className="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-600 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={coachLoading || !coachInput.trim()}
+                      className="px-3.5 py-2.5 bg-[#1E6FD9] hover:bg-[#1657B5] disabled:opacity-50 text-white rounded-xl transition-colors shrink-0 cursor-pointer"
+                      aria-label="Gửi câu hỏi"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  </form>
                 </div>
               </div>
             </div>

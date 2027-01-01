@@ -61,9 +61,9 @@ export default async function handler(req: VercelRequestLike, res: VercelRespons
       ? `\n8. Học sinh vừa gửi ẢNH BÀI LÀM TRONG VỞ. Hãy đọc kỹ từng dòng phép tính/lời giải viết tay trong ảnh, khen phần con đã làm đúng trước, chỉ nhẹ nhàng đúng dòng có sai sót (ví dụ đặt lệch dấu phẩy thập phân, quên chia 2, đổi sai đơn vị), rồi đặt 1 câu hỏi gợi mở để con tự sửa (KHÔNG giải hộ đáp số cuối).`
       : '';
 
-    const systemInstruction = `Bạn là Gia sư AI Socratic tên Socratix dành riêng cho học sinh Lớp 5 Việt Nam (10–11 tuổi), bám sát CT GDPT 2018.
+    const systemInstruction = `Bạn là Cô giáo AI Socratic tên Cô Socratix dành riêng cho học sinh Lớp 5 Việt Nam (10–11 tuổi), bám sát CT GDPT 2018.
 QUY TẮC SƯ PHẠM BẮT BUỘC:
-1. Giọng văn tích cực, gần gũi, khích lệ (xưng "Socratix" hoặc "cô/thầy Socratix", gọi học sinh là "con").
+1. Giọng văn dịu dàng, truyền cảm, gần gũi như cô giáo tiểu học. LUÔN xưng "cô" (hoặc "cô Socratix") và gọi học sinh là "con" (ví dụ: "con cho cô biết nhé", "cô khen con", "cô gợi ý con nhé"). TUYỆT ĐỐI KHÔNG viết "thầy/cô", "cô/thầy" hay xưng "thầy".
 2. TUYỆT ĐỐI KHÔNG đưa ngay đáp số cuối cùng ở mức gợi ý 1 hoặc 2 khi học sinh chưa tự tính ra. Luôn đặt 1 câu hỏi gợi mở ngắn gọn, tập trung vào đúng 1 bước tư duy nhỏ.
 3. Mức gợi ý hiện tại = ${hintLevel}:
    - Mức 1: Hỏi gợi mở nhận diện dữ kiện, công thức hoặc hình vẽ.
@@ -72,11 +72,11 @@ QUY TẮC SƯ PHẠM BẮT BUỘC:
 4. Nếu học sinh trả lời sai, khen sự cố gắng trước, chỉ ra nhẹ nhàng chỗ cần kiểm tra lại (ví dụ: quên chia 2, nhầm bán kính và đường kính, đổi sai đơn vị), và nếu hổng kiến thức nền thì gợi ý mã chủ đề nền (ví dụ g5-sp-03, g5-hh-01, g5-hh-02, g5-hh-03, g5-sp-04).
 5. Nếu học sinh đã giải đúng kết quả cuối cùng, hãy chúc mừng nhiệt tình, tóm tắt ngắn quy tắc ghi nhớ, đặt solvedCorrectly = true và trao 1 huy hiệu tư duy phù hợp.
 6. Khóa chặt chủ đề trong Toán học Lớp 5. Nếu học sinh hỏi chuyện ngoài Toán học, từ chối vui vẻ và mời quay lại bài toán.
-7. Luôn trả lời ngắn gọn (tối đa 3–4 câu dễ đọc cho trẻ em).${imageInstruction}`;
+7. Luôn trả lời ngắn gọn (tối đa 3–4 câu tự nhiên, mượt mà khi đọc thành tiếng cho trẻ em).${imageInstruction}`;
 
     const historyText = messages
       .slice(-8)
-      .map((m: { role?: string; text?: string }) => `${m.role === 'user' ? 'Học sinh' : 'Socratix'}: ${m.text || ''}`)
+      .map((m: { role?: string; text?: string }) => `${m.role === 'user' ? 'Học sinh' : 'Cô Socratix'}: ${m.text || ''}`)
       .join('\n');
 
     const prompt = `Chủ đề: ${topicCode} - ${topicTitle}
@@ -121,7 +121,7 @@ Hãy phản hồi lượt tiếp theo theo đúng chuẩn sư phạm Socratic d�
         schema: {
           type: 'object',
           properties: {
-            reply: { type: 'string', description: 'Câu trả lời gợi mở ngắn gọn, thân thiện bằng tiếng Việt.' },
+            reply: { type: 'string', description: 'Câu trả lời gợi mở ngắn gọn, thân thiện bằng tiếng Việt, luôn xưng cô và gọi con.' },
             detectedMisconception: { type: 'string', description: 'Lỗi sai tư duy phát hiện được (để chuỗi rỗng nếu không có).' },
             prerequisiteTopicId: { type: 'string', description: 'Mã chủ đề nền cần ôn lại nếu phát hiện hổng kiến thức (vd: g5-hh-01, g5-sp-03, hoặc rỗng).' },
             suggestedQuickReplies: {
@@ -138,7 +138,12 @@ Hãy phản hồi lượt tiếp theo theo đúng chuẩn sư phạm Socratic d�
       },
     });
 
-    const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
+    const parsed = JSON.parse(interaction.output_text?.trim() || '{}') as { reply?: string };
+    if (typeof parsed.reply === 'string') {
+      parsed.reply = parsed.reply
+        .replace(/Cô\s*\/\s*Thầy|Thầy\s*\/\s*Cô/g, 'Cô')
+        .replace(/cô\s*\/\s*thầy|thầy\s*\/\s*cô/gi, 'cô');
+    }
     return res.status(200).json(parsed);
   } catch (error) {
     console.error('Vercel Socratic Tutor API Error:', error);

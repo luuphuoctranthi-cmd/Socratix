@@ -19,8 +19,13 @@ import {
   ChevronRight,
   ChevronDown,
   ChevronUp,
+  Mic,
+  Square,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { PrintableWorksheetModal } from './PrintableWorksheetModal';
+import { useVietnameseVoice } from '../hooks/useVietnameseVoice';
 import { User } from 'firebase/auth';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import {
@@ -133,7 +138,7 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
   const [messages, setMessages] = useState<TutorMessage[]>([
     {
       role: 'assistant',
-      text: `Chào con! Chúng mình cùng giải bài "${activeTopic.shortTitle}" nhé. Con đọc đề bên trái và cho cô cú Socratix biết: đề bài cho biết những số đo nào?`,
+      text: `Chào con! Chúng mình cùng giải bài "${activeTopic.shortTitle}" nhé. Con đọc đề bên trái rồi cho cô biết: đề bài đã cho biết những số đo nào nhỉ?`,
       suggestedQuickReplies: [
         'Con nêu các số đo đề bài cho nhé!',
         'Con chưa nhớ công thức ạ',
@@ -147,6 +152,16 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
   const [tutorError, setTutorError] = useState('');
   const [sessionSaved, setSessionSaved] = useState(false);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
+  const userInputRef = useRef(userInput);
+
+  useEffect(() => {
+    userInputRef.current = userInput;
+  }, [userInput]);
+
+  const voice = useVietnameseVoice({
+    onTranscriptUpdate: (fullText) => setUserInput(fullText),
+    getCurrentInput: () => userInputRef.current,
+  });
 
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -174,7 +189,7 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
       setMessages([
         {
           role: 'assistant',
-          text: `Chào con! Chúng mình cùng giải từng bước bài "${t.shortTitle}" nhé. Trước hết, đề bài đã cho biết những số đo nào và hỏi gì?`,
+          text: `Chào con! Chúng mình cùng giải từng bước bài "${t.shortTitle}" nhé. Trước hết, con cho cô biết đề bài đã cho những số đo nào và hỏi gì nhé?`,
           suggestedQuickReplies: [
             'Con nêu công thức trước nhé',
             'Con tính nháp được 1 bước rồi!',
@@ -188,6 +203,8 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
   }, [initialTopicId, initialProblemText]);
 
   const resetConversation = (nextTopic: CurriculumNode, customProblem?: string) => {
+    voice.stopListening();
+    voice.stopSpeaking();
     const prob = customProblem ?? nextTopic.sampleProblem;
     setProblemText(prob);
     setHintLevel(1);
@@ -196,7 +213,7 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
     setMessages([
       {
         role: 'assistant',
-        text: `Bắt đầu bài mới chủ đề "${nextTopic.shortTitle}"! Con đọc đề rồi cho Socratix biết bước đầu tiên mình cần làm gì nhé?`,
+        text: `Bắt đầu bài mới chủ đề "${nextTopic.shortTitle}" nhé! Con đọc đề rồi cho cô biết bước đầu tiên mình cần làm gì nào?`,
         suggestedQuickReplies: [
           'Đề bài cho biết những số đo nào?',
           'Mình dùng công thức nào ạ?',
@@ -240,8 +257,12 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
   };
 
   const handleSendMessage = async (overrideText?: string) => {
+    voice.stopListening();
+    if (voice.autoSpeak) {
+      voice.primeSpeech();
+    }
     const photoToSend = pendingPhoto;
-    const text = (overrideText ?? userInput).trim() || (photoToSend ? 'Socratix xem giúp con bài giải trong ảnh vở này đã đúng chưa ạ?' : '');
+    const text = (overrideText ?? userInput).trim() || (photoToSend ? 'Cô xem giúp con bài giải trong ảnh vở này đã đúng chưa ạ?' : '');
     if (!text || sending) return;
 
     const nextMsgs: TutorMessage[] = [
@@ -289,7 +310,12 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
         encouragementBadge: String(data.encouragementBadge || ''),
       };
 
+      const nextIndex = nextMsgs.length;
       setMessages((prev) => [...prev, replyMsg]);
+
+      if (voice.autoSpeak) {
+        voice.speakText(replyMsg.text, `tutor-${nextIndex}`);
+      }
 
       if (replyMsg.solvedCorrectly) {
         const badgeName = replyMsg.encouragementBadge || 'Tự sửa lỗi xuất sắc';
@@ -504,100 +530,179 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
 
           {/* Right 8 cols: Live Socratic Dialogue */}
           <div className="lg:col-span-8 bg-white border-2 border-[#CFE4F7] rounded-2xl overflow-hidden shadow-[0_12px_28px_-14px_rgba(30,111,217,0.18)] flex flex-col min-h-[560px]">
-            <div className="flex items-center justify-between gap-3 px-6 py-4 bg-gradient-to-r from-[#1E6FD9] to-[#268CE8] text-white">
-              <div className="flex items-center gap-3.5">
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 bg-gradient-to-r from-[#1E6FD9] to-[#268CE8] text-white">
+              <div className="flex items-center gap-3 min-w-0">
                 <img
                   src="/src/assets/images/mascot_socratix_owl_1798768933236.jpg"
                   alt="Gia sư cú Socratix"
                   referrerPolicy="no-referrer"
                   className="w-11 h-11 rounded-full object-cover border-2 border-[#FDE047] shrink-0"
                 />
-                <div>
-                  <h3 className="text-base font-extrabold text-white">Cú Socratix · Gia sư Lớp 5</h3>
-                  <p className="text-sm text-sky-100">{activeTopic.shortTitle}</p>
+                <div className="min-w-0">
+                  <h3 className="text-base font-extrabold text-white truncate">Cú Socratix · Gia sư Lớp 5</h3>
+                  <p className="text-sm text-sky-100 truncate">{activeTopic.shortTitle}</p>
                 </div>
               </div>
-              {sessionSaved && (
-                <span className="text-sm font-bold text-[#FDE047] flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" />
-                  Đã lưu
-                </span>
-              )}
+              <div className="flex items-center gap-2 shrink-0">
+                {sessionSaved && (
+                  <span className="hidden sm:inline-flex text-sm font-bold text-[#FDE047] items-center gap-1">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Đã lưu
+                  </span>
+                )}
+                {voice.ttsSupported && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!voice.autoSpeak) {
+                        voice.primeSpeech();
+                      }
+                      voice.setAutoSpeak((v) => !v);
+                    }}
+                    title={
+                      voice.autoSpeak
+                        ? 'Đang bật chế độ tự động đọc câu trả lời của Gia sư (bấm để tắt)'
+                        : 'Đang tắt loa (bấm để Gia sư tự động đọc câu trả lời)'
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      voice.autoSpeak
+                        ? 'bg-white/20 hover:bg-white/30 text-white border border-white/35'
+                        : 'bg-slate-900/20 hover:bg-slate-900/30 text-sky-100 border border-white/20'
+                    }`}
+                  >
+                    {voice.autoSpeak ? (
+                      <>
+                        <Volume2 className={`w-4 h-4 ${voice.isSpeaking ? 'animate-pulse text-[#FDE047]' : ''}`} />
+                        <span>Loa: Bật</span>
+                      </>
+                    ) : (
+                      <>
+                        <VolumeX className="w-4 h-4" />
+                        <span>Loa: Tắt</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Messages Thread */}
-            <div className="flex-1 p-6 space-y-5 overflow-y-auto max-h-[480px]">
-              {messages.map((msg, idx) => (
-                <div
-                  key={idx}
-                  className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
-                >
+            <div className="flex-1 p-4 sm:p-6 space-y-5 overflow-y-auto max-h-[480px]">
+              {messages.map((msg, idx) => {
+                const msgKey = `tutor-${idx}`;
+                const isLoadingThis = voice.isLoadingSpeech && voice.speakingMessageKey === msgKey;
+                const isReadingThis = voice.isSpeaking && voice.speakingMessageKey === msgKey;
+                return (
                   <div
-                    className={`max-w-[88%] rounded-2xl px-5 py-3.5 text-[15px] leading-relaxed ${
-                      msg.role === 'user'
-                        ? 'bg-[#1E6FD9] text-white'
-                        : 'bg-[#F4FAFF] text-[#0F294A] border border-[#CFE4F7]'
-                    }`}
+                    key={idx}
+                    className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
                   >
-                    <p className="whitespace-pre-line">{msg.text}</p>
-                    {msg.imagePreview && (
-                      <img
-                        src={msg.imagePreview}
-                        alt="Ảnh bài giải trong vở học sinh"
-                        className="mt-3 max-h-52 rounded-xl border border-white/30 object-contain bg-white"
-                      />
-                    )}
+                    <div
+                      className={`max-w-[90%] sm:max-w-[88%] rounded-2xl px-4 sm:px-5 py-3.5 text-[15px] leading-relaxed ${
+                        msg.role === 'user'
+                          ? 'bg-[#1E6FD9] text-white'
+                          : 'bg-[#F4FAFF] text-[#0F294A] border border-[#CFE4F7]'
+                      }`}
+                    >
+                      <p className="whitespace-pre-line">{msg.text}</p>
+                      {msg.imagePreview && (
+                        <img
+                          src={msg.imagePreview}
+                          alt="Ảnh bài giải trong vở học sinh"
+                          className="mt-3 max-h-52 rounded-xl border border-white/30 object-contain bg-white"
+                        />
+                      )}
 
-                    {/* Misconception detection & prerequisite redirect */}
-                    {msg.detectedMisconception && (
-                      <div className="mt-3 pt-3 border-t border-slate-200/80 text-sm text-amber-800 space-y-1.5">
-                        <div className="flex items-start gap-2 font-semibold">
-                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
-                          <span>Lưu ý: {msg.detectedMisconception}</span>
+                      {/* Misconception detection & prerequisite redirect */}
+                      {msg.detectedMisconception && (
+                        <div className="mt-3 pt-3 border-t border-slate-200/80 text-sm text-amber-800 space-y-1.5">
+                          <div className="flex items-start gap-2 font-semibold">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                            <span>Lưu ý: {msg.detectedMisconception}</span>
+                          </div>
+                          {msg.prerequisiteTopicId && (
+                            <button
+                              type="button"
+                              onClick={() => onJumpToTopic(msg.prerequisiteTopicId!)}
+                              className="text-sky-700 hover:text-sky-900 font-semibold underline underline-offset-4"
+                            >
+                              Ôn lại kiến thức nền →
+                            </button>
+                          )}
                         </div>
-                        {msg.prerequisiteTopicId && (
+                      )}
+
+                      {/* Badge Celebration */}
+                      {msg.solvedCorrectly && (
+                        <div className="mt-3 pt-3 border-t border-emerald-200 flex items-center gap-2 text-sm font-bold text-emerald-800">
+                          <Award className="w-4 h-4 text-amber-600 shrink-0" />
+                          <span>
+                            Xuất sắc! Con nhận huy hiệu: {msg.encouragementBadge || 'Kiên trì Socratic'}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Read-aloud button on every assistant message */}
+                      {msg.role === 'assistant' && voice.ttsSupported && (
+                        <div className="mt-2.5 pt-2 border-t border-[#CFE4F7]/70 flex items-center justify-end">
                           <button
                             type="button"
-                            onClick={() => onJumpToTopic(msg.prerequisiteTopicId!)}
-                            className="text-sky-700 hover:text-sky-900 font-semibold underline underline-offset-4"
+                            onClick={() => {
+                              if (isReadingThis || isLoadingThis) {
+                                voice.stopSpeaking();
+                              } else {
+                                voice.primeSpeech();
+                                void voice.speakText(msg.text, msgKey);
+                              }
+                            }}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                              isReadingThis || isLoadingThis
+                                ? 'bg-[#1E6FD9] text-white'
+                                : 'text-[#1E6FD9] hover:bg-[#EBF4FF]'
+                            }`}
                           >
-                            Ôn lại kiến thức nền →
+                            {isLoadingThis ? (
+                              <>
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                Đang tạo giọng...
+                              </>
+                            ) : isReadingThis ? (
+                              <>
+                                <Square className="w-3 h-3 fill-current" />
+                                Dừng đọc
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="w-3.5 h-3.5" />
+                                Nghe cô đọc
+                              </>
+                            )}
                           </button>
-                        )}
-                      </div>
-                    )}
+                        </div>
+                      )}
+                    </div>
 
-                    {/* Badge Celebration */}
-                    {msg.solvedCorrectly && (
-                      <div className="mt-3 pt-3 border-t border-emerald-200 flex items-center gap-2 text-sm font-bold text-emerald-800">
-                        <Award className="w-4 h-4 text-amber-600 shrink-0" />
-                        <span>
-                          Xuất sắc! Con nhận huy hiệu: {msg.encouragementBadge || 'Kiên trì Socratic'}
-                        </span>
-                      </div>
-                    )}
+                    {/* Quick reply chips on last assistant message */}
+                    {msg.role === 'assistant' &&
+                      idx === messages.length - 1 &&
+                      msg.suggestedQuickReplies &&
+                      msg.suggestedQuickReplies.length > 0 && (
+                        <div className="flex flex-wrap gap-2 mt-3 max-w-[92%]">
+                          {msg.suggestedQuickReplies.map((qr, qIdx) => (
+                            <button
+                              key={qIdx}
+                              type="button"
+                              onClick={() => handleSendMessage(qr)}
+                              className="text-sm font-semibold text-sky-800 bg-white border border-sky-200 hover:bg-sky-50 rounded-xl px-3.5 py-2 transition-colors text-left cursor-pointer"
+                            >
+                              {qr}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                   </div>
-
-                  {/* Quick reply chips on last assistant message */}
-                  {msg.role === 'assistant' &&
-                    idx === messages.length - 1 &&
-                    msg.suggestedQuickReplies &&
-                    msg.suggestedQuickReplies.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mt-3 max-w-[90%]">
-                        {msg.suggestedQuickReplies.map((qr, qIdx) => (
-                          <button
-                            key={qIdx}
-                            type="button"
-                            onClick={() => handleSendMessage(qr)}
-                            className="text-sm font-semibold text-sky-800 bg-white border border-sky-200 hover:bg-sky-50 rounded-xl px-3.5 py-2 transition-colors text-left"
-                          >
-                            {qr}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                </div>
-              ))}
+                );
+              })}
 
               {sending && (
                 <div className="flex items-center gap-2.5 text-sm text-slate-600">
@@ -615,8 +720,60 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
               <div ref={chatBottomRef} />
             </div>
 
-            {/* Composer with Notebook Photo Upload */}
-            <div className="p-4 border-t border-slate-100 space-y-3">
+            {/* Composer with Notebook Photo Upload & Live Vietnamese Voice Input */}
+            <div className="p-3.5 sm:p-4 border-t border-slate-100 space-y-2.5">
+              {voice.isListening && (
+                <div className="flex items-center justify-between gap-2 bg-red-50 border border-red-200 text-red-900 rounded-xl px-3.5 py-2.5 text-sm">
+                  <div className="flex items-center gap-2 font-semibold min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse shrink-0" />
+                    <span className="truncate">
+                      {voice.listeningMode === 'recorder'
+                        ? 'Đang thu giọng nói... Nói xong ngừng 2 giây hoặc bấm Xong để chữ hiện ra!'
+                        : 'Đang nghe trực tiếp... Con cứ nói, chữ sẽ tự chạy ra!'}
+                    </span>
+                    {voice.listeningMode === 'recorder' && (
+                      <span className="hidden sm:inline-flex items-center w-14 h-2 bg-red-200 rounded-full overflow-hidden shrink-0">
+                        <span
+                          className="h-full bg-red-600 transition-all duration-75"
+                          style={{ width: `${Math.max(12, voice.audioLevel)}%` }}
+                        />
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={voice.stopListening}
+                    className="px-2.5 py-1 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg shrink-0 cursor-pointer"
+                  >
+                    {voice.listeningMode === 'recorder' ? 'Xong' : 'Dừng'}
+                  </button>
+                </div>
+              )}
+
+              {voice.isTranscribing && (
+                <div className="flex items-center gap-2 bg-[#EBF4FF] border border-[#BFDBFE] text-[#0F294A] rounded-xl px-3.5 py-2.5 text-sm font-semibold">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#1E6FD9] shrink-0" />
+                  Đang chuyển giọng nói của con thành chữ...
+                </div>
+              )}
+
+              {voice.voiceError && (
+                <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3.5 py-2.5 text-sm">
+                  <span className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                    {voice.voiceError}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={voice.clearVoiceError}
+                    className="p-1 text-amber-700 hover:text-amber-950 shrink-0 cursor-pointer"
+                    aria-label="Đóng thông báo micro"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
               {pendingPhoto && (
                 <div className="flex items-center justify-between gap-3 bg-sky-50/70 border border-sky-200 rounded-xl p-3">
                   <div className="flex items-center gap-3">
@@ -633,7 +790,7 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => setPendingPhoto(null)}
-                    className="p-1.5 text-slate-500 hover:text-slate-900"
+                    className="p-1.5 text-slate-500 hover:text-slate-900 cursor-pointer"
                     aria-label="Xóa ảnh đính kèm"
                   >
                     <X className="w-4 h-4" />
@@ -646,14 +803,14 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
                   e.preventDefault();
                   handleSendMessage();
                 }}
-                className="flex items-center gap-2.5"
+                className="flex items-center gap-2"
               >
                 <label
-                  className="inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-3 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer transition-colors whitespace-nowrap shrink-0"
                   title="Chụp hoặc tải ảnh bài làm trong vở"
                 >
-                  <Camera className="w-4 h-4 text-sky-700" />
-                  <span className="hidden sm:inline">Ảnh vở</span>
+                  <Camera className="w-4 h-4 text-[#1E6FD9]" />
+                  <span className="hidden md:inline">Ảnh vở</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -662,20 +819,56 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
                     className="hidden"
                   />
                 </label>
+
+                {voice.sttSupported && (
+                  <button
+                    type="button"
+                    onClick={voice.toggleListening}
+                    disabled={sending || voice.isTranscribing}
+                    title={
+                      voice.isListening
+                        ? 'Bấm để dừng ghi âm'
+                        : 'Bấm để nói trực tiếp bằng giọng nói tiếng Việt'
+                    }
+                    aria-label={voice.isListening ? 'Dừng ghi âm giọng nói' : 'Nói bằng micro'}
+                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-3 text-sm font-bold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                      voice.isListening
+                        ? 'bg-red-600 hover:bg-red-700 text-white border-red-600 animate-pulse'
+                        : 'bg-[#EBF4FF] hover:bg-sky-100 text-[#1E6FD9] border-[#BFDBFE]'
+                    }`}
+                  >
+                    {voice.isListening ? (
+                      <>
+                        <Square className="w-4 h-4 fill-current" />
+                        <span className="hidden sm:inline">Dừng</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="w-4 h-4" />
+                        <span className="hidden sm:inline">Nói</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
                 <input
                   type="text"
                   value={userInput}
                   onChange={(e) => setUserInput(e.target.value)}
-                  placeholder="Nhập câu trả lời của con..."
-                  className="flex-1 px-4 py-3 text-[15px] bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-600 focus:outline-none"
+                  placeholder={
+                    voice.isListening
+                      ? 'Đang nghe con nói...'
+                      : 'Nói bằng micro hoặc nhập câu trả lời...'
+                  }
+                  className="flex-1 min-w-0 px-3.5 py-3 text-[15px] bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#1E6FD9] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={sending || (!userInput.trim() && !pendingPhoto)}
-                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-sky-700 hover:bg-sky-800 disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-3 text-sm font-semibold text-white bg-[#1E6FD9] hover:bg-[#1657B5] disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
-                  Gửi
+                  <span>Gửi</span>
                 </button>
               </form>
             </div>

@@ -1,6 +1,6 @@
 {
   "name": "Socratix — Toán Lớp 5 (CT GDPT 2018)",
   "description": "Nền tảng học Toán Lớp 5 bám sát CT GDPT 2018 Việt Nam, kết hợp Gia sư AI Socratic gợi mở tư duy, Phòng thí nghiệm Hình học 2D tương tác và Lớp học ảo 3 vai trò.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
