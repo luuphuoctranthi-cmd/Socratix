@@ -1,0 +1,335 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User preferences and role profile for Socratix Grade 5.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "rolePreference": {
+          "type": "string",
+          "enum": ["teacher", "student", "parent"]
+        },
+        "textbook": {
+          "type": "string",
+          "enum": ["ket_noi", "chan_troi", "canh_dieu"]
+        },
+        "grade": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "rolePreference", "textbook", "grade", "createdAt", "updatedAt"]
+    },
+    "Classroom": {
+      "title": "Classroom",
+      "description": "Grade 5 virtual classroom managed by a teacher.",
+      "type": "object",
+      "properties": {
+        "teacherId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "grade": {
+          "type": "integer"
+        },
+        "textbook": {
+          "type": "string",
+          "enum": ["ket_noi", "chan_troi", "canh_dieu"]
+        },
+        "joinCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "studentCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["teacherId", "name", "grade", "textbook", "joinCode", "studentCount", "createdAt", "updatedAt"]
+    },
+    "ClassCodeLookup": {
+      "title": "ClassCodeLookup",
+      "description": "Non-PII exact join-code lookup document so students can join a classroom by code without listing classrooms.",
+      "type": "object",
+      "properties": {
+        "joinCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "classroomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classroomName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "teacherId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "textbook": {
+          "type": "string",
+          "enum": ["ket_noi", "chan_troi", "canh_dieu"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["joinCode", "classroomId", "classroomName", "teacherId", "textbook", "createdAt"]
+    },
+    "Assignment": {
+      "title": "Assignment",
+      "description": "Teacher-approved AI-generated Grade 5 assignment or practice set.",
+      "type": "object",
+      "properties": {
+        "classroomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "strand": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["nhan_biet", "thong_hieu", "van_dung"]
+        },
+        "materialType": {
+          "type": "string",
+          "enum": ["bai_tap", "de_kiem_tra", "vi_du"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "approved", "archived"]
+        },
+        "questionCount": {
+          "type": "integer"
+        },
+        "questionPrompts": {
+          "type": "array",
+          "description": "Bounded list of up to 10 question prompt texts."
+        },
+        "mathValidated": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "classroomId",
+        "teacherId",
+        "topicId",
+        "title",
+        "strand",
+        "difficulty",
+        "materialType",
+        "status",
+        "questionCount",
+        "questionPrompts",
+        "mathValidated",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentProgress": {
+      "title": "StudentProgress",
+      "description": "Student mastery tracking and knowledge gap record inside a Grade 5 classroom.",
+      "type": "object",
+      "properties": {
+        "classroomId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "topicId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "masteryScore": {
+          "type": "integer"
+        },
+        "commonMistake": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "mastered"]
+        },
+        "badges": {
+          "type": "array",
+          "description": "Bounded list of up to 10 earned Socratic thinking badges."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "classroomId",
+        "teacherId",
+        "studentUid",
+        "studentName",
+        "topicId",
+        "masteryScore",
+        "commonMistake",
+        "status",
+        "badges",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LearningSession": {
+      "title": "LearningSession",
+      "description": "Personal Socratic AI tutor session summary and earned badge.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "problemText": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "turnsCount": {
+          "type": "integer"
+        },
+        "solved": {
+          "type": "boolean"
+        },
+        "badgeEarned": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "topicId", "problemText", "turnsCount", "solved", "badgeEarned", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and Grade 5 role preference."
+    },
+    "/classrooms/{classroomId}": {
+      "schema": { "$ref": "#/entities/Classroom" },
+      "description": "Grade 5 virtual classrooms owned by teachers."
+    },
+    "/classCodes/{joinCode}": {
+      "schema": { "$ref": "#/entities/ClassCodeLookup" },
+      "description": "Exact join-code lookup document (get-only, no list) for students joining a classroom."
+    },
+    "/classrooms/{classroomId}/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/Assignment" },
+      "description": "Teacher-approved AI learning materials assigned to a classroom."
+    },
+    "/classrooms/{classroomId}/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/StudentProgress" },
+      "description": "Student mastery scores, misconceptions, and thinking badges within a classroom."
+    },
+    "/learningSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/LearningSession" },
+      "description": "Personal Socratic AI practice history scoped strictly to ownerId."
+    }
+  }
+}

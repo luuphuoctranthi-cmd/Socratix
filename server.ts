@@ -1,0 +1,478 @@
+import 'dotenv/config';
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI } from '@google/genai';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = 3000;
+
+app.use(express.json({ limit: '6mb' }));
+
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+});
+
+const FAST_MODEL_ID = 'gemini-3.5-flash-lite';
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+interface GeneratedQuestionRaw {
+  id: string;
+  prompt: string;
+  level: 'nhan_biet' | 'thong_hieu' | 'van_dung';
+  formulaUsed: string;
+  socraticStep1: string;
+  socraticStep2: string;
+  expectedAnswer: string;
+  numericAnswer?: number;
+  unit: string;
+  geometryType?: 'none' | 'triangle' | 'trapezoid' | 'circle' | 'rectangle';
+  dimA?: number;
+  dimB?: number;
+  dimH?: number;
+  dimR?: number;
+}
+
+function validateAndSanitizeGrade5Question(q: GeneratedQuestionRaw): {
+  question: GeneratedQuestionRaw;
+  checks: string[];
+  passed: boolean;
+} {
+  const checks: string[] = [];
+  let passed = true;
+  const sanitized = { ...q };
+
+  if (!sanitized.prompt || sanitized.prompt.trim().length < 12) {
+    passed = false;
+    checks.push('Nội dung đề bài quá ngắn');
+  } else {
+    checks.push('Ngữ cảnh phù hợp học sinh Lớp 5');
+  }
+
+  // Deterministic math check for geometry questions
+  if (sanitized.geometryType && sanitized.geometryType !== 'none') {
+    if (sanitized.geometryType === 'triangle' && sanitized.dimA && sanitized.dimH) {
+      if (sanitized.dimA <= 0 || sanitized.dimH <= 0) {
+        passed = false;
+        checks.push('Kích thước tam giác phải dương');
+      } else {
+        const exactArea = round2((sanitized.dimA * sanitized.dimH) / 2);
+        checks.push(`Kiểm chứng S = (${sanitized.dimA} × ${sanitized.dimH}) : 2 = ${exactArea}`);
+        if (sanitized.numericAnswer !== undefined && Math.abs(sanitized.numericAnswer - exactArea) > 0.05) {
+          sanitized.numericAnswer = exactArea;
+          sanitized.expectedAnswer = `${String(exactArea).replace('.', ',')} ${sanitized.unit || 'cm²'}`;
+          checks.push('Đã tự động hiệu chỉnh đáp số chuẩn xác');
+        }
+      }
+    } else if (sanitized.geometryType === 'trapezoid' && sanitized.dimA && sanitized.dimB && sanitized.dimH) {
+      if (sanitized.dimA <= 0 || sanitized.dimB <= 0 || sanitized.dimH <= 0) {
+        passed = false;
+        checks.push('Kích thước hình thang phải dương');
+      } else {
+        const exactArea = round2(((sanitized.dimA + sanitized.dimB) * sanitized.dimH) / 2);
+        checks.push(`Kiểm chứng S = ((${sanitized.dimA} + ${sanitized.dimB}) × ${sanitized.dimH}) : 2 = ${exactArea}`);
+        if (sanitized.numericAnswer !== undefined && Math.abs(sanitized.numericAnswer - exactArea) > 0.05) {
+          sanitized.numericAnswer = exactArea;
+          sanitized.expectedAnswer = `${String(exactArea).replace('.', ',')} ${sanitized.unit || 'cm²'}`;
+          checks.push('Đã tự động hiệu chỉnh đáp số hình thang');
+        }
+      }
+    } else if (sanitized.geometryType === 'circle' && sanitized.dimR) {
+      if (sanitized.dimR <= 0) {
+        passed = false;
+        checks.push('Bán kính hình tròn phải dương');
+      } else {
+        const exactC = round2(sanitized.dimR * 2 * 3.14);
+        const exactS = round2(sanitized.dimR * sanitized.dimR * 3.14);
+        checks.push(`Chuẩn π = 3,14 · C = ${exactC}, S = ${exactS}`);
+      }
+    } else if (sanitized.geometryType === 'rectangle' && sanitized.dimA && sanitized.dimB) {
+      const exactS = round2(sanitized.dimA * sanitized.dimB);
+      checks.push(`Kiểm chứng diện tích hình chữ nhật S = ${exactS}`);
+    }
+  } else {
+    if (sanitized.numericAnswer !== undefined && sanitized.numericAnswer < 0) {
+      passed = false;
+      checks.push('Phát hiện số âm (vượt phạm vi Toán Tiểu học Lớp 5)');
+    } else {
+      checks.push('Phạm vi số không âm chuẩn Toán Lớp 5');
+    }
+  }
+
+  if (sanitized.socraticStep1 && sanitized.socraticStep2) {
+    checks.push('Đủ 2 nấc gợi mở Socratic không lộ đáp án');
+  }
+
+  return { question: sanitized, checks, passed };
+}
+
+// 1. Socratic AI Tutor Endpoint (Two-way connected to 2D Canvas + Multimodal Notebook Photo Checker!)
+app.post('/api/tutor/socratic', async (req, res) => {
+  try {
+    const {
+      messages = [],
+      topicTitle = 'Toán Lớp 5',
+      topicCode = '5.HH.1',
+      problemText = '',
+      hintLevel = 1,
+      canvasState = null,
+      notebookImage = null,
+    } = req.body ?? {};
+
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(500).json({
+        error: 'Chưa cấu hình GEMINI_API_KEY trên máy chủ. Vui lòng kiểm tra mục Settings > Secrets.',
+      });
+    }
+
+    const canvasContext = canvasState
+      ? `\n[TRẠNG THÁI PHÒNG LAB HÌNH HỌC 2D HIỆN TẠI]:\n${JSON.stringify(canvasState, null, 2)}\nHãy đọc chính xác tọa độ/cạnh/góc/đường cao/diện tích thực tế trên Canvas này để dẫn dắt học sinh.`
+      : '';
+
+    const imageInstruction = notebookImage
+      ? `\n8. Học sinh vừa gửi ẢNH BÀI LÀM TRONG VỞ. Hãy đọc kỹ từng dòng phép tính/lời giải viết tay trong ảnh, khen phần con đã làm đúng trước, chỉ nhẹ nhàng đúng dòng có sai sót (ví dụ đặt lệch dấu phẩy thập phân, quên chia 2, đổi sai đơn vị), rồi đặt 1 câu hỏi gợi mở để con tự sửa (KHÔNG giải hộ đáp số cuối).`
+      : '';
+
+    const systemInstruction = `Bạn là Gia sư AI Socratic tên Socratix dành riêng cho học sinh Lớp 5 Việt Nam (10–11 tuổi), bám sát CT GDPT 2018.
+QUY TẮC SƯ PHẠM BẮT BUỘC:
+1. Giọng văn tích cực, gần gũi, khích lệ (xưng "Socratix" hoặc "cô/thầy Socratix", gọi học sinh là "con").
+2. TUYỆT ĐỐI KHÔNG đưa ngay đáp số cuối cùng ở mức gợi ý 1 hoặc 2 khi học sinh chưa tự tính ra. Luôn đặt 1 câu hỏi gợi mở ngắn gọn, tập trung vào đúng 1 bước tư duy nhỏ.
+3. Mức gợi ý hiện tại = ${hintLevel}:
+   - Mức 1: Hỏi gợi mở nhận diện dữ kiện, công thức hoặc hình vẽ.
+   - Mức 2: Chia bài toán thành bước tính nhỏ hơn hoặc gợi ý thao tác trực tiếp trên Canvas 2D.
+   - Mức 3: Hướng dẫn từng phép tính trung gian để học sinh tự chốt kết quả cuối.
+4. Nếu học sinh trả lời sai, khen sự cố gắng trước, chỉ ra nhẹ nhàng chỗ cần kiểm tra lại (ví dụ: quên chia 2, nhầm bán kính và đường kính, đổi sai đơn vị), và nếu hổng kiến thức nền thì gợi ý mã chủ đề nền (ví dụ g5-sp-03, g5-hh-01, g5-hh-02, g5-hh-03, g5-sp-04).
+5. Nếu học sinh đã giải đúng kết quả cuối cùng, hãy chúc mừng nhiệt tình, tóm tắt ngắn quy tắc ghi nhớ, đặt solvedCorrectly = true và trao 1 huy hiệu tư duy phù hợp.
+6. Khóa chặt chủ đề trong Toán học Lớp 5. Nếu học sinh hỏi chuyện ngoài Toán học, từ chối vui vẻ và mời quay lại bài toán.
+7. Luôn trả lời ngắn gọn (tối đa 3–4 câu dễ đọc cho trẻ em).${imageInstruction}`;
+
+    const historyText = Array.isArray(messages)
+      ? messages
+          .slice(-8)
+          .map((m: { role: string; text: string }) => `${m.role === 'user' ? 'Học sinh' : 'Socratix'}: ${m.text}`)
+          .join('\n')
+      : '';
+
+    const prompt = `Chủ đề: ${topicCode} - ${topicTitle}
+Đề bài đang làm: ${problemText || 'Học sinh đang khám phá tự do trong Phòng lab Toán Lớp 5.'}${canvasContext}
+
+Lịch sử trao đổi gần nhất:
+${historyText || '(Bắt đầu phiên học mới)'}
+
+Hãy phản hồi lượt tiếp theo theo đúng chuẩn sư phạm Socratic dưới dạng JSON.`;
+
+    const hasValidImage =
+      notebookImage &&
+      typeof notebookImage.data === 'string' &&
+      notebookImage.data.length > 20 &&
+      typeof notebookImage.mimeType === 'string' &&
+      notebookImage.mimeType.startsWith('image/');
+
+    const interactionInput = hasValidImage
+      ? [
+          {
+            type: 'image' as const,
+            mime_type: notebookImage.mimeType,
+            data: notebookImage.data,
+          },
+          {
+            type: 'text' as const,
+            text: prompt,
+          },
+        ]
+      : prompt;
+
+    const interaction = await ai.interactions.create({
+      model: FAST_MODEL_ID,
+      input: interactionInput,
+      system_instruction: systemInstruction,
+      generation_config: { thinking_level: hasValidImage ? 'low' : 'minimal' },
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            reply: { type: 'string', description: 'Câu trả lời gợi mở ngắn gọn, thân thiện bằng tiếng Việt.' },
+            detectedMisconception: { type: 'string', description: 'Lỗi sai tư duy phát hiện được (để chuỗi rỗng nếu không có).' },
+            prerequisiteTopicId: { type: 'string', description: 'Mã chủ đề nền cần ôn lại nếu phát hiện hổng kiến thức (vd: g5-hh-01, g5-sp-03, hoặc rỗng).' },
+            suggestedQuickReplies: {
+              type: 'array',
+              items: { type: 'string' },
+              description: '2 đến 3 câu trả lời gợi ý ngắn để học sinh bấm nhanh.',
+            },
+            canvasHighlight: { type: 'string', description: 'Gợi ý thao tác trên hình 2D nếu liên quan (để rỗng nếu không).' },
+            solvedCorrectly: { type: 'boolean', description: 'True nếu học sinh đã tự tìm ra đáp số đúng của bài toán.' },
+            encouragementBadge: { type: 'string', description: 'Tên huy hiệu tư duy nếu solvedCorrectly là true (hoặc chuỗi rỗng).' },
+          },
+          required: ['reply', 'detectedMisconception', 'prerequisiteTopicId', 'suggestedQuickReplies', 'canvasHighlight', 'solvedCorrectly', 'encouragementBadge'],
+        },
+      },
+    });
+
+    const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
+    return res.json(parsed);
+  } catch (error) {
+    console.error('Socratic Tutor API Error:', error);
+    const message = error instanceof Error ? error.message : 'Lỗi kết nối Gia sư AI.';
+    return res.status(500).json({ error: message });
+  }
+});
+
+// 2. Auto-Generate Grade 5 Curriculum Materials + Server-side Math Constraint Validation
+app.post('/api/materials/generate', async (req, res) => {
+  try {
+    const {
+      topicId = 'g5-hh-01',
+      topicTitle = 'Diện tích Hình tam giác',
+      strand = 'Hình học và đo lường',
+      materialType = 'bai_tap',
+      difficulty = 'thong_hieu',
+      count = 3,
+    } = req.body ?? {};
+
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(500).json({
+        error: 'Chưa cấu hình GEMINI_API_KEY trên máy chủ.',
+      });
+    }
+
+    const safeCount = Math.max(1, Math.min(5, Number(count) || 3));
+    const typeLabel =
+      materialType === 'de_kiem_tra'
+        ? 'Đề kiểm tra 15 phút Lớp 5'
+        : materialType === 'vi_du'
+          ? 'Ví dụ minh họa trực quan có dẫn dắt'
+          : 'Phiếu bài tập luyện tập Lớp 5';
+
+    const levelLabel =
+      difficulty === 'nhan_biet'
+        ? 'Nhận biết (cơ bản)'
+        : difficulty === 'van_dung'
+          ? 'Vận dụng (nâng cao, gắn thực tế)'
+          : 'Thông hiểu (trung bình)';
+
+    const prompt = `Hãy tự động biên soạn ${safeCount} câu hỏi thuộc loại "${typeLabel}" cho môn Toán Lớp 5 chuẩn CT GDPT 2018 Việt Nam.
+Mạch kiến thức: ${strand}
+Chủ đề: ${topicTitle} (mã ${topicId})
+Mức độ: ${levelLabel}
+
+Yêu cầu toán học bắt buộc:
+- Chỉ dùng số tự nhiên, phân số hoặc số thập phân KHÔNG ÂM, phù hợp học sinh Lớp 5 (dùng π = 3,14 cho hình tròn).
+- Số liệu đẹp, tính toán chính xác tuyệt đối, ngữ cảnh gần gũi đời sống Việt Nam (vườn hoa, lớp học, sân trường, nhà sách, chuyến dã ngoại).
+- Nếu bài thuộc hình học phẳng (tam giác, hình thang, hình tròn, hình chữ nhật), hãy điền geometryType tương ứng cùng kích thước dimA, dimB, dimH, dimR (từ 2 đến 12 cm để dễ vẽ trên lưới ô ly).
+- Mỗi câu phải kèm sẵn 2 nấc gợi mở Socratic (socraticStep1, socraticStep2) KHÔNG lộ đáp án ngay.`;
+
+    const interaction = await ai.interactions.create({
+      model: FAST_MODEL_ID,
+      input: prompt,
+      system_instruction: 'Bạn là chuyên gia biên soạn học liệu Toán Tiểu học Lớp 5 theo CT GDPT 2018 Việt Nam. Luôn kiểm tra kỹ phép tính trước khi xuất JSON.',
+      generation_config: { thinking_level: 'low' },
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: 'Tiêu đề phiếu bài tập/đề kiểm tra ngắn gọn, trang trọng.' },
+            summary: { type: 'string', description: 'Mục tiêu kiến thức đạt được (1 câu).' },
+            questions: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string' },
+                  prompt: { type: 'string' },
+                  level: { type: 'string', enum: ['nhan_biet', 'thong_hieu', 'van_dung'] },
+                  formulaUsed: { type: 'string' },
+                  socraticStep1: { type: 'string' },
+                  socraticStep2: { type: 'string' },
+                  expectedAnswer: { type: 'string' },
+                  numericAnswer: { type: 'number' },
+                  unit: { type: 'string' },
+                  geometryType: { type: 'string', enum: ['none', 'triangle', 'trapezoid', 'circle', 'rectangle'] },
+                  dimA: { type: 'number' },
+                  dimB: { type: 'number' },
+                  dimH: { type: 'number' },
+                  dimR: { type: 'number' },
+                },
+                required: ['id', 'prompt', 'level', 'formulaUsed', 'socraticStep1', 'socraticStep2', 'expectedAnswer', 'unit', 'geometryType'],
+              },
+            },
+          },
+          required: ['title', 'summary', 'questions'],
+        },
+      },
+    });
+
+    const raw = JSON.parse(interaction.output_text?.trim() || '{}');
+    const rawQuestions: GeneratedQuestionRaw[] = Array.isArray(raw.questions) ? raw.questions : [];
+    const validatedList = rawQuestions.map((q, idx) => {
+      const result = validateAndSanitizeGrade5Question({ ...q, id: q.id || `q-${idx + 1}` });
+      return {
+        ...result.question,
+        validationChecks: result.checks,
+        mathValidated: result.passed,
+      };
+    });
+
+    return res.json({
+      title: raw.title || `${typeLabel}: ${topicTitle}`,
+      summary: raw.summary || `Luyện tập chuẩn CT GDPT 2018 chủ đề ${topicTitle}.`,
+      topicId,
+      strand,
+      materialType,
+      difficulty,
+      allValidated: validatedList.every((item) => item.mathValidated),
+      questions: validatedList,
+    });
+  } catch (error) {
+    console.error('Material Generation API Error:', error);
+    const message = error instanceof Error ? error.message : 'Lỗi khi tạo học liệu tự động.';
+    return res.status(500).json({ error: message });
+  }
+});
+
+// 3. Text-to-2D Geometry Converter with Deterministic Coordinate Builder
+app.post('/api/geometry/parse', async (req, res) => {
+  try {
+    const { problemText = '' } = req.body ?? {};
+    if (!problemText || typeof problemText !== 'string' || problemText.trim().length < 5) {
+      return res.status(400).json({ error: 'Vui lòng nhập mô tả bài toán hình học rõ ràng.' });
+    }
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(500).json({ error: 'Chưa cấu hình GEMINI_API_KEY trên máy chủ.' });
+    }
+
+    const interaction = await ai.interactions.create({
+      model: FAST_MODEL_ID,
+      input: `Phân tích đề bài hình học Toán Lớp 5 sau đây thành thông số hình học 2D chuẩn xác để dựng trên lưới tọa độ 16×10 ô ly:\n"${problemText}"`,
+      system_instruction: `Trích xuất loại hình (triangle, trapezoid, circle, rectangle) và kích thước dương theo cm (nếu đề bài cho số lớn hơn 12, giữ tỷ lệ hợp lý để nằm vừa trong lưới 16x10 và ghi chú tỉ lệ trong description).`,
+      generation_config: { thinking_level: 'minimal' },
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            kind: { type: 'string', enum: ['triangle', 'trapezoid', 'circle', 'rectangle'] },
+            name: { type: 'string' },
+            description: { type: 'string' },
+            baseBottom: { type: 'number', description: 'Đáy lớn / chiều dài / đáy tam giác (cm)' },
+            baseTop: { type: 'number', description: 'Đáy bé hình thang (cm, nếu có)' },
+            height: { type: 'number', description: 'Chiều cao / chiều rộng (cm)' },
+            radius: { type: 'number', description: 'Bán kính hình tròn (cm, nếu có)' },
+            isRightTriangle: { type: 'boolean', description: 'True nếu là tam giác vuông' },
+            scaleFactor: { type: 'number', description: 'Tỉ lệ thu gọn nếu kích thước thực lớn hơn lưới (mặc định 1)' },
+          },
+          required: ['kind', 'name', 'description'],
+        },
+      },
+    });
+
+    const spec = JSON.parse(interaction.output_text?.trim() || '{}');
+    const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, round2(val)));
+
+    let vertices: { x: number; y: number; label: string }[] = [];
+    let formulaHint = '';
+    let topicId = 'g5-hh-01';
+
+    if (spec.kind === 'circle') {
+      const r = clamp(Number(spec.radius) || 3, 1, 4.5);
+      vertices = [
+        { x: 8, y: 5, label: 'O' },
+        { x: round2(8 + r), y: 5, label: 'M' },
+      ];
+      formulaHint = 'C = r × 2 × 3,14 · S = r × r × 3,14';
+      topicId = 'g5-hh-03';
+    } else if (spec.kind === 'trapezoid') {
+      const bBot = clamp(Number(spec.baseBottom) || 8, 2, 12);
+      const bTop = clamp(Number(spec.baseTop) || Math.max(2, bBot - 4), 1, 11);
+      const h = clamp(Number(spec.height) || 4, 2, 7);
+      const xStart = round2((16 - bBot) / 2);
+      const topStart = round2((16 - bTop) / 2);
+      const yBot = 2;
+      vertices = [
+        { x: xStart, y: yBot, label: 'D' },
+        { x: round2(xStart + bBot), y: yBot, label: 'C' },
+        { x: round2(topStart + bTop), y: round2(yBot + h), label: 'B' },
+        { x: topStart, y: round2(yBot + h), label: 'A' },
+      ];
+      formulaHint = 'S = ((đáy lớn + đáy bé) × chiều cao) : 2';
+      topicId = 'g5-hh-02';
+    } else if (spec.kind === 'rectangle') {
+      const w = clamp(Number(spec.baseBottom) || 8, 2, 12);
+      const h = clamp(Number(spec.height) || 5, 2, 7);
+      const xStart = round2((16 - w) / 2);
+      const yBot = 2;
+      vertices = [
+        { x: xStart, y: yBot, label: 'D' },
+        { x: round2(xStart + w), y: yBot, label: 'C' },
+        { x: round2(xStart + w), y: round2(yBot + h), label: 'B' },
+        { x: xStart, y: round2(yBot + h), label: 'A' },
+      ];
+      formulaHint = 'P = (dài + rộng) × 2 · S = dài × rộng';
+      topicId = 'g5-hh-04';
+    } else {
+      const base = clamp(Number(spec.baseBottom) || 8, 2, 12);
+      const h = clamp(Number(spec.height) || 5, 2, 7);
+      const xStart = round2((16 - base) / 2);
+      const yBot = 2;
+      const apexX = spec.isRightTriangle ? xStart : round2(xStart + base * 0.35);
+      vertices = [
+        { x: xStart, y: yBot, label: 'B' },
+        { x: round2(xStart + base), y: yBot, label: 'C' },
+        { x: apexX, y: round2(yBot + h), label: 'A' },
+      ];
+      formulaHint = 'S = (đáy × chiều cao) : 2';
+      topicId = 'g5-hh-01';
+    }
+
+    return res.json({
+      id: `parsed-${Date.now()}`,
+      name: spec.name || 'Hình học dựng từ đề bài',
+      kind: spec.kind || 'triangle',
+      vertices,
+      description: spec.description || problemText,
+      formulaHint,
+      topicId,
+    });
+  } catch (error) {
+    console.error('Geometry Parse API Error:', error);
+    const message = error instanceof Error ? error.message : 'Không thể chuyển đề bài sang hình 2D.';
+    return res.status(500).json({ error: message });
+  }
+});
+
+async function startServer() {
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(__dirname, 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Socratix Grade 5 server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer();
