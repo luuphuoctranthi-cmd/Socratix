@@ -418,9 +418,15 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ problemText: textToParse }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { error?: string; name?: string } & Partial<GeometryObject> = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error('Máy chủ AI chưa sẵn sàng trên tên miền này. Vui lòng đồng bộ mã mới nhất và kiểm tra GEMINI_API_KEY.');
+      }
       if (!res.ok) throw new Error(data.error || 'Không thể dựng hình từ đề bài.');
-      setShape(data);
+      setShape(data as GeometryObject);
       setCoachMessages((prev) => [
         ...prev,
         {
@@ -469,13 +475,19 @@ export const GeometryLab2D: React.FC<GeometryLab2DProps> = ({
           canvasState,
         }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { error?: string; reply?: string; suggestedQuickReplies?: string[] } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error('Máy chủ Gia sư AI chưa sẵn sàng trên tên miền này. Hãy đồng bộ bản cập nhật mới nhất lên GitHub/Vercel và thêm GEMINI_API_KEY.');
+      }
       if (!res.ok) throw new Error(data.error || 'Lỗi Gia sư AI.');
       setCoachMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          text: data.reply,
+          text: data.reply || 'Con thử nêu công thức hoặc số đo trên hình trước nhé!',
           quickReplies: Array.isArray(data.suggestedQuickReplies) ? data.suggestedQuickReplies : [],
         },
       ]);

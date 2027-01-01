@@ -267,20 +267,26 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
           notebookImage: photoToSend ? { data: photoToSend.data, mimeType: photoToSend.mimeType } : null,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Không thể kết nối Gia sư AI.');
+      const rawText = await res.text();
+      let data: Record<string, unknown> = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error('Máy chủ Gia sư AI chưa sẵn sàng trên tên miền này. Hãy đồng bộ mã mới nhất lên GitHub/Vercel và cấu hình GEMINI_API_KEY.');
+      }
+      if (!res.ok) throw new Error(String(data.error || 'Không thể kết nối Gia sư AI.'));
 
       const replyMsg: TutorMessage = {
         role: 'assistant',
-        text: data.reply,
-        detectedMisconception: data.detectedMisconception || '',
-        prerequisiteTopicId: data.prerequisiteTopicId || '',
+        text: String(data.reply || 'Con thử kiểm tra lại các số đo đề bài cho nhé!'),
+        detectedMisconception: String(data.detectedMisconception || ''),
+        prerequisiteTopicId: String(data.prerequisiteTopicId || ''),
         suggestedQuickReplies: Array.isArray(data.suggestedQuickReplies)
-          ? data.suggestedQuickReplies
+          ? data.suggestedQuickReplies.map(String)
           : [],
-        canvasHighlight: data.canvasHighlight || '',
+        canvasHighlight: String(data.canvasHighlight || ''),
         solvedCorrectly: Boolean(data.solvedCorrectly),
-        encouragementBadge: data.encouragementBadge || '',
+        encouragementBadge: String(data.encouragementBadge || ''),
       };
 
       setMessages((prev) => [...prev, replyMsg]);
@@ -317,7 +323,13 @@ export const SocraticTutorStudio: React.FC<SocraticTutorStudioProps> = ({
           count: questionCount,
         }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: GeneratedMaterialPack & { error?: string };
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error('Máy chủ tạo học liệu AI chưa sẵn sàng trên tên miền này. Hãy đồng bộ mã mới nhất lên GitHub/Vercel và thêm GEMINI_API_KEY.');
+      }
       if (!res.ok) throw new Error(data.error || 'Không thể sinh học liệu tự động.');
       setGeneratedPack(data);
     } catch (err) {
